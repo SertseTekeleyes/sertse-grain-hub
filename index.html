@@ -412,9 +412,13 @@
           <div class="form-grid" style="margin-top:10px;">
             <label class="pill"><input type="checkbox" id="fb-perm-sales" checked /> ሽያጭ (Sales)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-purchases" /> ግዢ (Purchases)</label>
+            <label class="pill"><input type="checkbox" id="fb-perm-returns" /> ተመላሽ (Returns)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-baltina" /> ባልትና (Baltina)</label>
-            <label class="pill"><input type="checkbox" id="fb-perm-brokers" /> ደላላ (Brokers)</label>
+            <label class="pill"><input type="checkbox" id="fb-perm-inventory" /> ክምችት (Inventory)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-credits" /> ዱቤ (Credits)</label>
+            <label class="pill"><input type="checkbox" id="fb-perm-brokers" /> ደላላ (Brokers)</label>
+            <label class="pill"><input type="checkbox" id="fb-perm-logs" /> መዝገብ (Logs)</label>
+            <label class="pill"><input type="checkbox" id="fb-perm-settings" /> ቅንብሮች (Settings)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-edit" /> ማረም / Edit (ኤዲት ፍቃድ)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-delete" /> መሰረዝ (Delete)</label>
           </div>
@@ -430,7 +434,6 @@
           <label class="btn btn-soft" style="cursor:pointer;">📤 JSON ባክአፕ አስገባ<input type="file" accept=".json,application/json" style="display:none;" onchange="importJsonBackup(event)" /></label>
           <button type="button" class="btn" onclick="exportSalesCSV()">📊 ሽያጭ CSV</button>
           <button type="button" class="btn" onclick="exportPurchasesCSV()">📊 ግዢ CSV</button>
-          <button type="button" class="btn btn-danger" onclick="confirmResetDemoData()">♻️ ባዶ ሲስተም ጀምር</button>
         </div>
       </div>
     </section>
@@ -513,14 +516,14 @@
     function saveState(){try{if(typeof navigator!=='undefined'&&!navigator.onLine)state.pendingSync={queuedAt:new Date().toISOString(),reason:'offline_change'};localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch{}}
     function addLog(type,message){state.logs.unshift({ts:new Date().toISOString(),type,message});if(state.logs.length>250)state.logs.length=250;}
 
-    function defaultAssistantPerms(){return{sales:true,purchases:false,baltina:false,brokers:false,credits:false,edit:false,delete:false};}
+    function defaultAssistantPerms(){return{sales:true,purchases:false,returns:false,baltina:false,inventory:false,credits:false,brokers:false,logs:false,settings:false,edit:false,delete:false};}
     function getActiveAssistantRecord(){if(currentAccountRole!=='assistant')return null;const list=state.assistants||[];if(currentAssistantId){const byId=list.find(a=>a.id===currentAssistantId);if(byId)return byId;}if(currentAccountEmail){const byEmail=list.find(a=>String(a.email||'').toLowerCase()===String(currentAccountEmail).toLowerCase());if(byEmail)return byEmail;}return null;}
     function hasAssistantPerm(key){if(isOwnerLoggedIn||currentAccountRole==='owner')return true;if(currentAccountRole!=='assistant')return false;const rec=getActiveAssistantRecord();return Boolean(rec?.permissions?.[key]);}
     function canAssistantEdit(){return isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('edit'));}
 
     const AuthAdapter={async signIn(role,email,secret){if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signIn==='function')return window.FirebaseAuthBridge.signIn(role,email,secret);const ownerPin=String(state.ownerPin||'1234');const assistantPin=String(state.assistantPin||'0000');if(role==='owner'&&secret===ownerPin)return{ok:true,role:'owner',email:email||'sertsetekeleyes@gmail.com'};if(role==='assistant'){const cleanEmail=String(email||'').trim().toLowerCase();const matched=(state.assistants||[]).find(a=>(!cleanEmail||String(a.email||'').trim().toLowerCase()===cleanEmail)&&String(a.password||'')===String(secret||''));if(matched)return{ok:true,role:'assistant',email:matched.email,assistantId:matched.id,permissions:{...defaultAssistantPerms(),...(matched.permissions||{})}};if(secret===assistantPin)return{ok:true,role:'assistant',email:email||'assistant@sertse.local',assistantId:null,permissions:defaultAssistantPerms()};}return{ok:false,error:'የተሳሳተ አካውንት ወይም PIN ነው'};}};
 
-    function updateRoleUI(){const chip=document.getElementById('role-chip-label');const pill=document.getElementById('settings-role-pill');const asstPanel=document.getElementById('assistant-settings-panel');const logsNav=document.getElementById('desktop-logs-nav-btn');if(chip)chip.textContent=currentAccountRole==='owner'?'ኦነር':currentAccountRole==='assistant'?'አሲስታንት':'ግባ';if(logsNav)logsNav.style.display=isOwnerLoggedIn?'':'none';if(currentView==='logs'&&!isOwnerLoggedIn)switchView('dashboard');if(pill){const rec=getActiveAssistantRecord();const name=rec?.name||state.assistantPrefs?.name||'ረዳት';pill.textContent=currentAccountRole==='owner'?`🔓 ኦነር (${currentAccountEmail||'Owner'}) — ኤዲት ክፍት`:currentAccountRole==='assistant'?`👤 አሲስታንት (${name}) — ${canAssistantEdit()?'ኤዲት ተፈቅዷል':'ኤዲት ተቆልፏል'}`:'🔒 Guest';pill.className=`pill ${currentAccountRole==='owner'?'ok':''}`;}const mgr=document.getElementById('owner-assistant-manager-card');if(mgr)mgr.style.display=isOwnerLoggedIn?'':'none';if(asstPanel){asstPanel.style.display=currentAccountRole==='assistant'?'':'none';const ni=document.getElementById('asst-name-input');const us=document.getElementById('asst-unit-pref');if(ni)ni.value=state.assistantPrefs?.name||'ረዳት';if(us)us.value=state.assistantPrefs?.defaultUnit||'quintal';}const fb=document.getElementById('fb-project-id');const ep=document.getElementById('sync-endpoint-input');if(fb&&document.activeElement!==fb)fb.value=state.firebaseProjectId||'';if(ep&&document.activeElement!==ep)ep.value=state.syncEndpoint||'/api/grain-state';}
+    function updateRoleUI(){const chip=document.getElementById('role-chip-label');const pill=document.getElementById('settings-role-pill');const asstPanel=document.getElementById('assistant-settings-panel');const logsNav=document.getElementById('desktop-logs-nav-btn');if(chip)chip.textContent=currentAccountRole==='owner'?'ኦነር':currentAccountRole==='assistant'?'አሲስታንት':'ግባ';const canViewLogs=isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('logs'));if(logsNav)logsNav.style.display=canViewLogs?'':'none';if(currentView==='logs'&&!canViewLogs)switchView('dashboard');if(pill){const rec=getActiveAssistantRecord();const name=rec?.name||state.assistantPrefs?.name||'ረዳት';pill.textContent=currentAccountRole==='owner'?`🔓 ኦነር (${currentAccountEmail||'Owner'}) — ኤዲት ክፍት`:currentAccountRole==='assistant'?`👤 አሲስታንት (${name}) — ${canAssistantEdit()?'ኤዲት ተፈቅዷል':'ኤዲት ተቆልፏል'}`:'🔒 Guest';pill.className=`pill ${currentAccountRole==='owner'?'ok':''}`;}const mgr=document.getElementById('owner-assistant-manager-card');if(mgr)mgr.style.display=isOwnerLoggedIn?'':'none';if(asstPanel){asstPanel.style.display=currentAccountRole==='assistant'?'':'none';const ni=document.getElementById('asst-name-input');const us=document.getElementById('asst-unit-pref');if(ni)ni.value=state.assistantPrefs?.name||'ረዳት';if(us)us.value=state.assistantPrefs?.defaultUnit||'quintal';}const fb=document.getElementById('fb-project-id');const ep=document.getElementById('sync-endpoint-input');if(fb&&document.activeElement!==fb)fb.value=state.firebaseProjectId||'';if(ep&&document.activeElement!==ep)ep.value=state.syncEndpoint||'/api/grain-state';}
     function saveAssistantPrefs(){state.assistantPrefs={name:(document.getElementById('asst-name-input')?.value||'ረዳት').trim(),defaultUnit:document.getElementById('asst-unit-pref')?.value||'quintal'};saveState();updateRoleUI();}
     function saveFirebaseMeta(){state.firebaseProjectId=(document.getElementById('fb-project-id')?.value||'').trim();state.syncEndpoint=(document.getElementById('sync-endpoint-input')?.value||'/api/grain-state').trim()||'/api/grain-state';saveState();}
     async function submitSettingsLogin(e){e.preventDefault();const role=document.getElementById('set-login-role')?.value||'owner';const email=(document.getElementById('set-login-email')?.value||'').trim();const pin=(document.getElementById('set-login-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){toast(res?.error||'የተሳሳተ PIN ነው');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';document.getElementById('set-login-pin').value='';updateRoleUI();renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
@@ -711,7 +714,9 @@
     function downloadExcel(){state.lastBackupAt=new Date().toISOString();saveState();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sertse_grain_db.json';a.click();toast('ባክአፕ ተቀምጧል');}
     function openQuickLoginModal(){openModal('🔐 የአካውንት ሎጊን',`<form id="quick-login-form" onsubmit="submitQuickLogin(event)"><div class="form-grid"><div class="field"><label>አካውንት አይነት</label><select id="ql-role"><option value="owner" ${currentAccountRole==='owner'?'selected':''}>ኦነር (Owner)</option><option value="assistant" ${currentAccountRole==='assistant'?'selected':''}>አሲስታንት (Assistant)</option></select></div><div class="field"><label>ኢሜይል / መለያ</label><input type="email" id="ql-email" value="${esc(currentAccountEmail)}" placeholder="name@example.com" /></div><div class="field"><label>PIN / Password</label><input type="password" id="ql-pin" required placeholder="••••" /></div></div><div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">${currentAccountRole!=='guest'?`<button type="button" class="btn btn-danger" onclick="closeModal();logoutOwner();">🚪 ውጣ</button>`:''}<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="submit" class="btn btn-primary">🔑 ግባ</button></div></form>`,'');}
     async function submitQuickLogin(e){e.preventDefault();const role=document.getElementById('ql-role')?.value||'owner';const email=(document.getElementById('ql-email')?.value||'').trim();const pin=(document.getElementById('ql-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){toast(res?.error||'የተሳሳተ PIN ነው');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';closeModal();updateRoleUI();renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
-    function switchView(v){if(v==='logs'&&!isOwnerLoggedIn){openQuickLoginModal();toast('መዝገብ ለማየት በኦነር አካውንት ይግቡ');return;}currentView=v;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+v));document.querySelectorAll('.nav-btn[data-view], .bnav-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));if(v==='brokers')renderBrokers();if(v==='credits')renderCreditsHub();if(v==='inventory')renderInventory();if(v==='returns')renderReturns();if(v==='baltina')renderBaltina();if(v==='logs')renderLogs();if(v==='settings')updateRoleUI();if(v==='dashboard')renderDashboard();}
+    function switchView(v){const tabPermMap={pos:'sales',purchases:'purchases',returns:'returns',baltina:'baltina',inventory:'inventory',credits:'credits',brokers:'brokers',logs:'logs',settings:'settings'};
+      if(currentAccountRole==='assistant'&&tabPermMap[v]&&!hasAssistantPerm(tabPermMap[v])){toast('በዚህ ታብ ላይ ለመግባት ፐርሚሽን አልተሰጠዎትም');return;}
+      if(v==='logs'&&!isOwnerLoggedIn&&!(currentAccountRole==='assistant'&&hasAssistantPerm('logs'))){openQuickLoginModal();toast('መዝገብ ለማየት በኦነር አካውንት ይግቡ');return;}currentView=v;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+v));document.querySelectorAll('.nav-btn[data-view], .bnav-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));if(v==='brokers')renderBrokers();if(v==='credits')renderCreditsHub();if(v==='inventory')renderInventory();if(v==='returns')renderReturns();if(v==='baltina')renderBaltina();if(v==='logs')renderLogs();if(v==='settings')updateRoleUI();if(v==='dashboard')renderDashboard();}
     function openMoreSheet(){openModal('ተጨማሪ መለያዎች',`<div style="display:flex;flex-wrap:wrap;gap:8px;"><button type="button" class="btn" onclick="closeModal();switchView('returns');">↩️ ተመላሽ</button><button type="button" class="btn" onclick="closeModal();switchView('inventory');">📦 ክምችት</button><button type="button" class="btn" onclick="closeModal();switchView('credits');">📒 ዱቤዎች</button>${isOwnerLoggedIn?`<button type="button" class="btn btn-soft" onclick="closeModal();switchView('logs');">📜 የሎግ ሲስተም (መዝገብ)</button>`:''}<button type="button" class="btn btn-primary" onclick="closeModal();switchView('settings');">🛠️ ቅንብሮች & ሎጊን</button></div>`,`<button type="button" class="btn" onclick="closeModal()">ዝጋ</button>`);}
     function setLanguage(lang){currentLang=lang==='en'?'en':'am';localStorage.setItem(LANG_KEY,currentLang);applyTranslations();renderAll();}
     function toggleLanguage(){setLanguage(currentLang==='am'?'en':'am');}
@@ -720,17 +725,15 @@
     function downloadCsv(filename,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();}
     function exportSalesCSV(){downloadCsv('sertse_sales.csv',[['ID','Date','Customer','Grain','Qty(kg)','Total','Paid','PL'],...state.sales.map(s=>[s.id,formatEthiopianDate(s.date),s.customer,s.grainName,s.qtyKg,s.total,s.paid,s.realizedPL])]);}
     function exportPurchasesCSV(){downloadCsv('sertse_purchases.csv',[['ID','Date','Supplier','Origin','Grain','Qty(kg)','Total','Paid'],...state.purchases.map(p=>[p.id,formatEthiopianDate(p.date),p.supplier,p.origin||'',p.grainName,p.qtyKg,p.total,p.paid])]);}
-    function confirmResetDemoData(){openDeleteConfirmModal({title:'ባዶ ሲስተም ጀምር',subtitle:'ሁሉም ዳታ ተጸድቶ ባዶ ሲስተም ይሆናል',onConfirm:()=>{state=defaultState();selectedBrokerId=null;saveState();renderAll();toast('ሲስተሙ ተጸድቷል');}});}
+    });}
     function openModal(title,body,foot){document.getElementById('modal-title').textContent=title;document.getElementById('modal-body').innerHTML=body;document.getElementById('modal-foot').innerHTML=foot;document.getElementById('modal-backdrop').classList.add('open');}
     function closeModal(){document.getElementById('modal-backdrop').classList.remove('open');}
 
-    function resetAssistantForm(){editingAssistantId=null;document.getElementById('firebase-assistant-form')?.reset();document.getElementById('fb-perm-sales').checked=true;document.getElementById('fb-perm-edit').checked=false;}
-    function saveFirebaseAssistant(e){e.preventDefault();if(!isOwnerLoggedIn){toast('መጀመሪያ በኦነር አካውንት ይግቡ');return;}const name=(document.getElementById('fb-asst-name')?.value||'').trim(),email=(document.getElementById('fb-asst-email')?.value||'').trim(),oldPass=(document.getElementById('fb-asst-old-pass')?.value||'').trim(),newPass=(document.getElementById('fb-asst-new-pass')?.value||'').trim();if(!name||!email||newPass.length<6){toast('ስም፣ ኢሜይል እና ቢያንስ 6 ፊደል ፓስወርድ ያስገቡ');return;}const perms={sales:Boolean(document.getElementById('fb-perm-sales')?.checked),purchases:Boolean(document.getElementById('fb-perm-purchases')?.checked),baltina:Boolean(document.getElementById('fb-perm-baltina')?.checked),brokers:Boolean(document.getElementById('fb-perm-brokers')?.checked),credits:Boolean(document.getElementById('fb-perm-credits')?.checked),edit:Boolean(document.getElementById('fb-perm-edit')?.checked),delete:Boolean(document.getElementById('fb-perm-delete')?.checked)};if(editingAssistantId){const idx=state.assistants.findIndex(a=>a.id===editingAssistantId);if(idx>=0){const ex=state.assistants[idx];if(ex.password&&oldPass&&oldPass!==ex.password){toast('የነበረው ፓስወርድ ትክክል አይደለም');return;}state.assistants[idx]={...ex,name,email,password:newPass,permissions:perms};addLog('assistant',`Updated assistant ${name}`);}}else{state.assistants.push({id:'asst-'+Date.now().toString().slice(-5),name,email,password:newPass,permissions:perms});addLog('assistant',`Added assistant ${name}`);}saveState();resetAssistantForm();renderFirebaseAssistantsTable();toast('የአሲስታንት መረጃ ተቀምጧል');}
-    function editFirebaseAssistant(id){const rec=(state.assistants||[]).find(a=>a.id===id);if(!rec)return;editingAssistantId=rec.id;document.getElementById('fb-asst-name').value=rec.name||'';document.getElementById('fb-asst-email').value=rec.email||'';document.getElementById('fb-asst-old-pass').value='';document.getElementById('fb-asst-new-pass').value=rec.password||'';const p=rec.permissions||{};document.getElementById('fb-perm-sales').checked=Boolean(p.sales);document.getElementById('fb-perm-purchases').checked=Boolean(p.purchases);document.getElementById('fb-perm-baltina').checked=Boolean(p.baltina);document.getElementById('fb-perm-brokers').checked=Boolean(p.brokers);document.getElementById('fb-perm-credits').checked=Boolean(p.credits);document.getElementById('fb-perm-edit').checked=Boolean(p.edit);document.getElementById('fb-perm-delete').checked=Boolean(p.delete);}
+    function resetAssistantForm(){editingAssistantId=null;document.getElementById('firebase-assistant-form')?.reset();['fb-perm-purchases','fb-perm-returns','fb-perm-baltina','fb-perm-inventory','fb-perm-credits','fb-perm-brokers','fb-perm-logs','fb-perm-settings','fb-perm-edit','fb-perm-delete'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});const s=document.getElementById('fb-perm-sales');if(s)s.checked=true;}
+    function saveFirebaseAssistant(e){e.preventDefault();if(!isOwnerLoggedIn){toast('መጀመሪያ በኦነር አካውንት ይግቡ');return;}const name=(document.getElementById('fb-asst-name')?.value||'').trim(),email=(document.getElementById('fb-asst-email')?.value||'').trim(),oldPass=(document.getElementById('fb-asst-old-pass')?.value||'').trim(),newPass=(document.getElementById('fb-asst-new-pass')?.value||'').trim();if(!name||!email||newPass.length<6){toast('ስም፣ ኢሜይል እና ቢያንስ 6 ፊደል ፓስወርድ ያስገቡ');return;}const perms={sales:Boolean(document.getElementById('fb-perm-sales')?.checked),purchases:Boolean(document.getElementById('fb-perm-purchases')?.checked),returns:Boolean(document.getElementById('fb-perm-returns')?.checked),baltina:Boolean(document.getElementById('fb-perm-baltina')?.checked),inventory:Boolean(document.getElementById('fb-perm-inventory')?.checked),credits:Boolean(document.getElementById('fb-perm-credits')?.checked),brokers:Boolean(document.getElementById('fb-perm-brokers')?.checked),logs:Boolean(document.getElementById('fb-perm-logs')?.checked),settings:Boolean(document.getElementById('fb-perm-settings')?.checked),edit:Boolean(document.getElementById('fb-perm-edit')?.checked),delete:Boolean(document.getElementById('fb-perm-delete')?.checked)};if(editingAssistantId){const idx=state.assistants.findIndex(a=>a.id===editingAssistantId);if(idx>=0){const ex=state.assistants[idx];if(ex.password&&oldPass&&oldPass!==ex.password){toast('የነበረው ፓስወርድ ትክክል አይደለም');return;}state.assistants[idx]={...ex,name,email,password:newPass,permissions:perms};addLog('assistant',`Updated assistant ${name}`);}}else{state.assistants.push({id:'asst-'+Date.now().toString().slice(-5),name,email,password:newPass,permissions:perms});addLog('assistant',`Added assistant ${name}`);}saveState();resetAssistantForm();renderFirebaseAssistantsTable();toast('የአሲስታንት መረጃ ተቀምጧል');}
+    function editFirebaseAssistant(id){const rec=(state.assistants||[]).find(a=>a.id===id);if(!rec)return;editingAssistantId=rec.id;document.getElementById('fb-asst-name').value=rec.name||'';document.getElementById('fb-asst-email').value=rec.email||'';document.getElementById('fb-asst-old-pass').value='';document.getElementById('fb-asst-new-pass').value=rec.password||'';const p=rec.permissions||{};document.getElementById('fb-perm-sales').checked=Boolean(p.sales);document.getElementById('fb-perm-purchases').checked=Boolean(p.purchases);document.getElementById('fb-perm-baltina').checked=Boolean(p.baltina);document.getElementById('fb-perm-brokers').checked=Boolean(p.brokers);document.getElementById('fb-perm-credits').checked=Boolean(p.credits);document.getElementById('fb-perm-edit').checked=Boolean(p.edit);['sales','purchases','returns','baltina','inventory','credits','brokers','logs','settings','edit','delete'].forEach(k=>{const el=document.getElementById('fb-perm-'+k);if(el)el.checked=Boolean(p[k]);});}
     function deleteFirebaseAssistant(id){if(!isOwnerLoggedIn)return;state.assistants=(state.assistants||[]).filter(a=>a.id!==id);saveState();renderFirebaseAssistantsTable();toast('አሲስታንት ተሰርዟል');}
     function renderFirebaseAssistantsTable(){const tb=document.getElementById('fb-assistants-tbody');if(!tb)return;tb.innerHTML=(state.assistants||[]).map(a=>{const p=a.permissions||{};const badges=Object.entries(p).filter(([,v])=>v).map(([k])=>`<span class="badge ${k==='edit'?'b-wheat':'b-ok'}">${esc(k)}</span>`).join(' ')||'<span class="card-sub">ምንም</span>';return `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.email)}</td><td>${badges}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" onclick="editFirebaseAssistant('${a.id}')">✏️</button> <button type="button" class="btn btn-sm btn-danger" onclick="deleteFirebaseAssistant('${a.id}')">🗑️</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="card-sub">ምንም አሲስታንት አልተመዘገበም</td></tr>';}
-
-    function clearAllSystemData(){state=defaultState();selectedBrokerId=null;saveState();renderAll();}
     function renderAll(){reconcileAllGrainStocks();renderFormSelects();onSaleGrainChange();onPurGrainChange();updateBaltinaPreview();updateRoleUI();renderDashboard();renderHistories();renderReturns();renderBaltina();renderInventory();renderCreditsHub();renderBrokers();renderFirebaseAssistantsTable();renderLogs();}
     document.addEventListener('DOMContentLoaded',()=>{const nowIso=todayISO();mountEthDatePicker('sale-date-picker','sale-date',nowIso);mountEthDatePicker('pur-date-picker','pur-date',nowIso);mountEthDatePicker('ret-date-picker','ret-date',nowIso);mountEthDatePicker('balt-date-picker','balt-date',nowIso);applyTranslations();renderAll();showLoginGate('owner');window.addEventListener('resize',()=>{if(currentView==='dashboard')renderDashboard();});});
   </script>
@@ -1188,5 +1191,132 @@
 </script>
 
   <script type="module" src="./firebase.js"></script>
+
+<script>
+(function(){
+  const FULL_MAP = {
+    'የቅርብ ጊዜ ሽያጮች': 'Recent Sales',
+    'የሽያጭ ታሪክ': 'Sales History',
+    'የግዢ ታሪክ': 'Purchase History',
+    'የተመላሽ ታሪክ': 'Returns History',
+    'የባልትና ባቾች ዝርዝር': 'Baltina Batches',
+    'የእህል ክምችት': 'Grain Inventory',
+    '➕ አዲስ እህል በክምችት ጨምር': '➕ Add Grain to Inventory',
+    'የእንቅስቃሴ መዝገብ': 'Activity Logs',
+    'የዛሬ': 'Today',
+    'ሳምንታዊ': 'Weekly',
+    'ሁሉም': 'All',
+    'ከስተም': 'Custom',
+    'አትም': 'Print',
+    'ክሊር': 'Clear',
+    'ውጣ': 'Logout',
+    'PIN ቀይር': 'Change PIN',
+    'አሁን አመሳስል': 'Sync Now',
+    'ቋንቋ (Language)': 'Language',
+    'ባክአፕ እና ዳታ አስተዳደር': 'Backup & Data Management',
+    'JSON ባክአፕ አውርድ': 'Download JSON Backup',
+    'JSON ባክአፕ አስገባ': 'Import JSON Backup',
+    'ሽያጭ CSV': 'Sales CSV',
+    'ግዢ CSV': 'Purchases CSV',
+    'ተጨማሪ መለያዎች': 'More Sections',
+    'ዝጋ': 'Close',
+    'ሰርዝ': 'Cancel',
+    'አስቀምጥ': 'Save',
+    'ቀን': 'Date',
+    'ደንበኛ': 'Customer',
+    'እህል': 'Grain',
+    'መጠን': 'Quantity',
+    'ጠቅላላ': 'Total',
+    'ትርፍ/ኪሳራ': 'Profit/Loss',
+    'ድርጊት': 'Action',
+    'አቅራቢ': 'Supplier',
+    'ቦታ': 'Origin',
+    'ብዛት': 'Qty',
+    'አይነት': 'Type',
+    'ባለጉዳይ': 'Party',
+    'ሂደት': 'Process',
+    'ገባ / ወጣ': 'In / Out',
+    'ወጪዎች': 'Expenses',
+    'ገለባ': 'Husk',
+    'ስም': 'Name',
+    'መዝገብ': 'Items',
+    'የተከፈለ': 'Paid',
+    'ቀሪ': 'Balance',
+    'ሁኔታ': 'Status',
+    'ኢሜይል': 'Email',
+    'ፍቃዶች': 'Permissions',
+    'ደላላ': 'Broker',
+    'ትራንዛክሽን አይዲ': 'Tx ID',
+    'የደንበኞች ዱቤ': 'Customer Credit',
+    'የግዢ ዱቤ': 'Supplier Credit',
+    'የተጣራ ዱቤ': 'Net Credit'
+  };
+  const REV_MAP = {};
+  Object.entries(FULL_MAP).forEach(([am, en]) => { REV_MAP[en] = am; });
+
+  function translateDomTexts(toEn) {
+    const dict = toEn ? FULL_MAP : REV_MAP;
+    const roots = [document.querySelector('main.container'), document.querySelector('.desktop-nav'), document.querySelector('.bottom-nav'), document.getElementById('modal-backdrop')];
+    roots.forEach(root => {
+      if (!root) return;
+      root.querySelectorAll('button, th, label, .card-title, .card-sub, .kpi-label').forEach(el => {
+        if (el.querySelector('input, select, textarea')) return;
+        const txt = (el.textContent || '').trim();
+        if (dict[txt]) el.textContent = dict[txt];
+      });
+    });
+    // Also translate assistant permission pills & tab lock state
+    const isEn = currentLang === 'en';
+    const permLabels = {
+      'fb-perm-sales': isEn ? 'Sales' : 'ሽያጭ (Sales)',
+      'fb-perm-purchases': isEn ? 'Purchases' : 'ግዢ (Purchases)',
+      'fb-perm-returns': isEn ? 'Returns' : 'ተመላሽ (Returns)',
+      'fb-perm-baltina': isEn ? 'Baltina' : 'ባልትና (Baltina)',
+      'fb-perm-inventory': isEn ? 'Inventory' : 'ክምችት (Inventory)',
+      'fb-perm-credits': isEn ? 'Credits' : 'ዱቤ (Credits)',
+      'fb-perm-brokers': isEn ? 'Brokers' : 'ደላላ (Brokers)',
+      'fb-perm-logs': isEn ? 'Logs' : 'መዝገብ (Logs)',
+      'fb-perm-settings': isEn ? 'Settings' : 'ቅንብሮች (Settings)',
+      'fb-perm-edit': isEn ? 'Edit Permission' : 'ማረም / Edit (ኤዲት ፍቃድ)',
+      'fb-perm-delete': isEn ? 'Delete Permission' : 'መሰረዝ (Delete)'
+    };
+    Object.entries(permLabels).forEach(([id, label]) => {
+      const inp = document.getElementById(id);
+      if (inp && inp.parentElement) {
+        const last = inp.parentElement.lastChild;
+        if (last && last.nodeType === 3) last.textContent = ' ' + label;
+      }
+    });
+  }
+
+  const _prevApply = window.applyTranslations;
+  window.applyTranslations = function() {
+    if (typeof _prevApply === 'function') _prevApply();
+    translateDomTexts(currentLang === 'en');
+  };
+
+  const _prevUpdateRole = window.updateRoleUI;
+  window.updateRoleUI = function() {
+    if (typeof _prevUpdateRole === 'function') _prevUpdateRole();
+    const tabMap = {pos:'sales',purchases:'purchases',returns:'returns',baltina:'baltina',inventory:'inventory',credits:'credits',brokers:'brokers',logs:'logs',settings:'settings'};
+    document.querySelectorAll('.nav-btn[data-view], .bnav-btn[data-view]').forEach(btn => {
+      const v = btn.dataset.view;
+      if (currentAccountRole === 'assistant' && tabMap[v]) {
+        const allowed = hasAssistantPerm(tabMap[v]);
+        btn.style.display = allowed ? '' : 'none';
+      } else if (v !== 'logs') {
+        btn.style.display = '';
+      }
+    });
+    const setCard = document.querySelector('#view-settings .grid-2 .card:first-child');
+    if (setCard && currentAccountRole === 'assistant' && !hasAssistantPerm('settings')) {
+      setCard.style.opacity = '0.6';
+    } else if (setCard) {
+      setCard.style.opacity = '';
+    }
+  };
+})();
+</script>
+
 </body>
 </html>
