@@ -1548,24 +1548,24 @@ function printSmartReport(){
     'customerCredits','supplierCredits','brokers','logs','assistants'
   ];
 
-  function mergeCollection(col, remoteRows, isFullSnapshot = true) {
+  function mergeCollection(col, remoteRows) {
     if (!Array.isArray(remoteRows)) return;
     const localRows = Array.isArray(state[col]) ? state[col] : [];
-    const remoteMap = new Map();
+    const map = new Map();
+    for (const r of localRows) {
+      if (r && r.id) map.set(String(r.id), r);
+    }
     for (const r of remoteRows) {
       if (!r || !r.id) continue;
-      if (typeof isTombstoned === 'function' && isTombstoned(col, r.id)) continue;
-      remoteMap.set(String(r.id), r);
-    }
-    // Firestore is the single source of truth: keep only unsynced offline pending sales
-    if (col === 'sales') {
-      for (const r of localRows) {
-        if (r && r.id && r.syncStatus === 'pending' && !remoteMap.has(String(r.id))) {
-          remoteMap.set(String(r.id), r);
-        }
+      const key = String(r.id);
+      const ex = map.get(key);
+      if (col === 'sales' && ex && ex.syncStatus === 'pending') {
+        map.set(key, ex);
+      } else {
+        map.set(key, r);
       }
     }
-    state[col] = Array.from(remoteMap.values());
+    state[col] = Array.from(map.values());
   }
 
   window.applyFirebaseSnapshot = function(data) {
@@ -1593,7 +1593,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js"></script>
+  <script type="module" src="./firebase.js?v=2026.12.19.1"></script>
 
 <script>
 (function(){
@@ -1810,6 +1810,47 @@ function printSmartReport(){
       foot.appendChild(btn);
     }
   };
+})();
+</script>
+
+
+<script>
+(function(){
+  const APP_VERSION = '2026.12.19.1';
+  window.SERTSE_APP_VERSION = APP_VERSION;
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      regs.forEach(reg => reg.unregister().catch(()=>{}));
+    }).catch(()=>{});
+  }
+  if ('caches' in window) {
+    caches.keys().then(keys => {
+      keys.forEach(k => caches.delete(k).catch(()=>{}));
+    }).catch(()=>{});
+  }
+
+  window.repairLocalCacheAndReload = function() {
+    try {
+      localStorage.setItem('sertse_app_version', APP_VERSION);
+    } catch {}
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', APP_VERSION);
+    window.location.replace(url.toString());
+  };
+
+  const _origPushOp = window.FirebaseSyncBridge && window.FirebaseSyncBridge.pushOp;
+  if (_origPushOp) {
+    window.FirebaseSyncBridge.pushOp = async function(op) {
+      const res = await _origPushOp.call(this, op);
+      if (res && res.ok && typeof state !== 'undefined' && Array.isArray(state.syncQueue) && op && op.txId) {
+        state.syncQueue = state.syncQueue.filter(item => item.txId !== op.txId);
+        if (!state.syncQueue.length) state.pendingSync = null;
+        if (typeof saveState === 'function') saveState();
+      }
+      return res;
+    };
+  }
 })();
 </script>
 

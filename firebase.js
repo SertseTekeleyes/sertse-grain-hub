@@ -1,3 +1,4 @@
+// App version: 2026.12.19.1
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -13,7 +14,6 @@ import {
   doc,
   collection,
   getDocs,
-  deleteDoc,
   onSnapshot,
   writeBatch,
   serverTimestamp
@@ -224,37 +224,6 @@ window.FirebaseSyncBridge = {
     return { ok: true, hasAnyDoc, data: result };
   },
 
-  async deleteDoc(col, docId) {
-    if (!auth.currentUser) {
-      return { ok: false, reason: "not_authenticated" };
-    }
-    if (!HUB_COLLECTIONS.includes(col)) {
-      return { ok: false, reason: "invalid_collection" };
-    }
-    const cleanId = sanitizeId(docId, col);
-    await deleteDoc(doc(db, col, cleanId));
-    return { ok: true };
-  },
-
-  async syncCollectionDeletions(col, keepIds) {
-    if (!auth.currentUser) return { ok: false, reason: "not_authenticated" };
-    if (!HUB_COLLECTIONS.includes(col)) return { ok: false, reason: "invalid_collection" };
-    const keepSet = new Set((keepIds || []).map(x => sanitizeId(x, col)));
-    const snap = await getDocs(collection(db, col));
-    const batch = writeBatch(db);
-    let delCount = 0;
-    for (const d of snap.docs) {
-      const id = d.id;
-      const dataId = d.data()?.id;
-      if (!keepSet.has(id) && (!dataId || !keepSet.has(sanitizeId(dataId, col)))) {
-        batch.delete(d.ref);
-        delCount++;
-      }
-    }
-    if (delCount > 0) await batch.commit();
-    return { ok: true, deleted: delCount };
-  },
-
   subscribeAll(onUpdate) {
     if (!auth.currentUser || typeof onUpdate !== "function") return () => {};
     const unsubs = HUB_COLLECTIONS.map(col =>
@@ -284,7 +253,7 @@ onAuthStateChanged(auth, async (user) => {
 
   if (typeof window.applyFirebaseSnapshot === "function") {
     const pulled = await window.FirebaseSyncBridge.pullSnapshot();
-    if (pulled?.ok) {
+    if (pulled?.ok && pulled.hasAnyDoc) {
       window.applyFirebaseSnapshot(pulled.data);
     }
   }
