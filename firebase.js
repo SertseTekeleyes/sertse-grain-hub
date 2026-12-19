@@ -284,7 +284,7 @@ onAuthStateChanged(auth, async (user) => {
 
   if (typeof window.applyFirebaseSnapshot === "function") {
     const pulled = await window.FirebaseSyncBridge.pullSnapshot();
-    if (pulled?.ok && pulled.hasAnyDoc) {
+    if (pulled?.ok) {
       window.applyFirebaseSnapshot(pulled.data);
     }
   }
