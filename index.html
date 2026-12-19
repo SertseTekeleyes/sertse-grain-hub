@@ -103,10 +103,10 @@
     .login-error { margin-top: 10px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-size: 0.83rem; font-weight: 700; display: none; }
     .login-error.show { display: block; }
     #print-statement-layer { display: none; }
-    @page { size: A4 portrait; margin: 8mm; }
+    @page { size: A4 portrait; margin: 0; }
     @media print {
       body.printing-active > *:not(#print-statement-layer) { display: none !important; }
-      body.printing-active #print-statement-layer { display: block !important; position: relative; width: 100%; background: #fff; color: #000; font-family: var(--font-ethiopic); font-size: 8.2pt; line-height: 1.24; }
+      body.printing-active #print-statement-layer { display: block !important; position: relative; width: 100%; padding: 8mm; box-sizing: border-box; background: #fff; color: #000; font-family: var(--font-ethiopic); font-size: 8.2pt; line-height: 1.24; }
       .print-header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #1f5c3d; padding-bottom: 4px; margin-bottom: 6px; }
       .print-section { page-break-inside: avoid; break-inside: avoid; margin-bottom: 7px; }
       .print-sec-title { font-weight: 700; font-size: 8.6pt; background: #f2f5f3; padding: 2px 6px; border-left: 3px solid #1f5c3d; margin-bottom: 3px; }
@@ -708,7 +708,7 @@
     function openEditInventoryGrainModal(grainId){if(!canAssistantEdit()){switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');return;}const g=state.grains.find(x=>x.id===grainId);if(!g)return;reconcileAllGrainStocks();const t=getGrainLedgerTotalsKg(g);const curAdjQ=Number(g.stockAdjustmentKg||0)/100;openModal(`ክምችት አርም — ${g.name}`,`<div class="form-grid"><div class="field"><label>የእህል ስም</label><input id="eg-name" value="${esc(g.name)}" required /></div><div class="field"><label>የመጣበት ቦታ</label><input id="eg-origin" value="${esc(g.origin||'')}" /></div><div class="field"><label>የመግዣ ዋጋ / ኩ</label><input type="number" id="eg-buy-q" step="0.01" min="0" value="${Number(g.buyPriceQ||0)}" /></div><div class="field"><label>የመሸጫ ዋጋ / ኩ</label><input type="number" id="eg-sell-q" step="0.01" min="0" value="${Number(g.sellPriceQ||0)}" /></div><div class="field"><label>ክምችት ማስተካከያ (ኩ)</label><input type="number" id="eg-adj-q" step="0.01" value="${curAdjQ.toFixed(2)}" /></div></div><div class="preview-box"><div class="preview-row"><span>የመዝገብ ድምር (Ledger)</span><b>${fmtQ(t.ledgerKg)}</b></div><div class="preview-row"><span>የአሁኑ ክምችት</span><b>${fmtQ(g.stockKg)}</b></div></div>`,`<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="saveInventoryGrainEdits('${grainId}')">አስቀምጥ</button>`);}
     function saveInventoryGrainEdits(grainId){const g=state.grains.find(x=>x.id===grainId);if(!g)return;const name=(document.getElementById('eg-name')?.value||g.name).trim();if(!name){toast('የእህል ስም ያስገቡ');return;}g.name=name;g.origin=(document.getElementById('eg-origin')?.value||'').trim();g.buyPriceQ=Math.max(0,Number(document.getElementById('eg-buy-q')?.value||0));g.sellPriceQ=Math.max(0,Number(document.getElementById('eg-sell-q')?.value||0));g.stockAdjustmentKg=Number(document.getElementById('eg-adj-q')?.value||0)*100;reconcileAllGrainStocks();addLog('inventory',`Edited grain ${name}`);saveState();closeModal();renderAll();toast('ክምችት ተሻሽሏል');}
     function deleteInventoryGrain(grainId){if(!isOwnerLoggedIn&&!(currentAccountRole==='assistant'&&hasAssistantPerm('delete'))){switchView('settings');toast('በፐርሚሽን መሰረዝ ፍቃድ አልተሰጠም');return;}const g=state.grains.find(x=>x.id===grainId);if(!g)return;openDeleteConfirmModal({title:`ክምችት ሰርዝ — ${g.name}`,subtitle:'ይህ እህል ከክምችት ዝርዝር ይሰረዛል',onConfirm:()=>{state.grains=state.grains.filter(x=>x.id!==grainId);addLog('inventory',`Deleted grain ${g.name}`);saveState();renderAll();toast('እህሉ ተሰርዟል');}});}
-    function renderHistories(){document.getElementById('sales-history-tbody').innerHTML=state.sales.map(s=>`<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(s.grainName)}</td><td>${fmtQ(s.qtyKg)}</td><td>${fmtETB(s.total)}</td><td>${fmtETB(s.realizedPL)}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm" title="ደረሰኝ አትም" onclick="printSaleReceipt('${s.id}')">🖨️</button> ${renderOwnerActions(`openEditSaleModal('${s.id}')`,`deleteSale('${s.id}')`)}</td></tr>`).join('')||'<tr><td colspan="7" class="card-sub">ምንም ሽያጭ የለም</td></tr>';document.getElementById('purchases-history-tbody').innerHTML=state.purchases.map(p=>`<tr><td>${esc(formatEthiopianDate(p.date))}</td><td>${esc(p.supplier)}</td><td>${esc(p.grainName)}</td><td>${esc(p.origin||'--')}</td><td>${fmtQ(p.qtyKg)}</td><td>${fmtETB(p.total)}</td><td style="white-space:nowrap;">${renderOwnerActions(`openEditPurchaseModal('${p.id}')`,`deletePurchase('${p.id}')`)}</td></tr>`).join('')||'<tr><td colspan="7" class="card-sub">ምንም ግዢ የለም</td></tr>';}
+    function renderHistories(){document.getElementById('sales-history-tbody').innerHTML=state.sales.map(s=>`<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(s.grainName)}</td><td>${fmtQ(s.qtyKg)}</td><td>${fmtETB(s.total)}</td><td>${fmtETB(s.realizedPL)}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው & ፕሪንት" onclick="previewSaleReceipt('${s.id}')">👁️</button> ${renderOwnerActions(`openEditSaleModal('${s.id}')`,`deleteSale('${s.id}')`)}</td></tr>`).join('')||'<tr><td colspan="7" class="card-sub">ምንም ሽያጭ የለም</td></tr>';document.getElementById('purchases-history-tbody').innerHTML=state.purchases.map(p=>`<tr><td>${esc(formatEthiopianDate(p.date))}</td><td>${esc(p.supplier)}</td><td>${esc(p.grainName)}</td><td>${esc(p.origin||'--')}</td><td>${fmtQ(p.qtyKg)}</td><td>${fmtETB(p.total)}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው & ፕሪንት" onclick="previewPurchaseReceipt('${p.id}')">👁️</button> ${renderOwnerActions(`openEditPurchaseModal('${p.id}')`,`deletePurchase('${p.id}')`)}</td></tr>`).join('')||'<tr><td colspan="7" class="card-sub">ምንም ግዢ የለም</td></tr>';}
     function openEditSaleModal(id){if(!canAssistantEdit()){switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');return;}const s=state.sales.find(x=>x.id===id);if(!s)return;openModal(`ሽያጭ አርም — ${s.id}`,`<div class="form-grid"><div class="field"><label>ቀን</label><div id="es-date-picker"></div></div><div class="field"><label>ደንበኛ</label><input id="es-customer" value="${esc(s.customer)}" /></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="es-qty-q" step="0.01" value="${(s.qtyKg/100).toFixed(2)}" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="es-price-q" step="0.01" value="${s.unitPriceQ}" /></div><div class="field"><label>የተከፈለ</label><input type="number" id="es-paid" step="0.01" value="${s.paid}" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="saveSaleEdits('${id}')">አስቀምጥ</button>`);mountEthDatePicker('es-date-picker','es-date',s.date||todayISO());}
     function saveSaleEdits(id){const s=state.sales.find(x=>x.id===id);if(!s)return;s.date=readEthDatePicker('es-date',s.date||todayISO());s.customer=(document.getElementById('es-customer')?.value||s.customer).trim();const qtyKg=Math.max(1,Number(document.getElementById('es-qty-q')?.value||0.01)*100),priceQ=Math.max(0,Number(document.getElementById('es-price-q')?.value||0));s.qtyKg=qtyKg;s.unitPriceQ=priceQ;s.total=(qtyKg/100)*priceQ;s.paid=Math.min(s.total,Math.max(0,Number(document.getElementById('es-paid')?.value||0)));s.realizedPL=(qtyKg/100)*(priceQ-Number(s.costPriceQ||0));reconcileAllGrainStocks();saveState();closeModal();renderAll();}
     function deleteSale(id){if(!isOwnerLoggedIn){switchView('settings');return;}openDeleteConfirmModal({title:id,subtitle:'ሽያጭ ሰርዝ',onConfirm:()=>{state.sales=state.sales.filter(s=>s.id!==id);reconcileAllGrainStocks();saveState();renderAll();}});}
@@ -754,18 +754,18 @@ function printReceiptLayer(html) {
   window.print();
   setTimeout(() => document.body.classList.remove('printing-active', 'printing-receipt'), 300);
 }
-function printSaleReceipt(saleId) {
+
+function buildSaleReceiptHtml(saleId) {
   const s = (state.sales || []).find(x => x.id === saleId);
-  if (!s) { toast('ሽያጩ አልተገኘም'); return; }
+  if (!s) return null;
   const due = Math.max(0, Number(s.total || 0) - Number(s.paid || 0));
   const payLabel = s.payType === 'cash' ? 'ጥሬ ገንዘብ / ባንክ' : s.payType === 'credit' ? 'ሙሉ ዱቤ' : 'በከፊል ክፍያ';
   const dateStr = formatEthiopianDate(s.date || todayISO());
-  const receiptHtml = `<div class="receipt-box">
+  return `<div class="receipt-box">
     <div class="receipt-center">
       <div class="receipt-logo">🌾</div>
       <div style="font-size:9.5pt;font-weight:800;">ሰርፀ የእህል ንግድ ማዕከል</div>
       <div style="font-size:6.9pt;">Sertse Grain Trading Hub</div>
-      <div style="font-size:6.8pt;">አዲስ አበባ / ደብረ ብርሃን · ኢትዮጵያ</div>
       <div style="font-size:7.4pt;font-weight:700;margin-top:2px;">የሽያጭ ደረሰኝ (Sales Receipt)</div>
     </div>
     <div class="receipt-divider"></div>
@@ -784,8 +784,95 @@ function printSaleReceipt(saleId) {
     <div class="receipt-row"><span>የተከፈለ:</span><b>${fmtETB(s.paid || 0)}</b></div>
     <div class="receipt-row"><span>ቀሪ ሂሳብ:</span><b>${fmtETB(due)}</b></div>
     ${due > 0.01 ? `<div class="receipt-balance-box">⚠️ ይህን ያህል ቀሪ ሂሳብ ይኖርብዎታል፡ ${fmtETB(due)}</div>` : `<div class="receipt-center" style="margin-top:4px;font-weight:700;">✅ ሙሉ በሙሉ ተከፍሏል — እናመሰግናለን!</div>`}
+  </div>`;
+}
+function previewSaleReceipt(saleId) {
+  const html = buildSaleReceiptHtml(saleId);
+  if (!html) { toast('ሽያጩ አልተገኘም'); return; }
+  openPrintPreviewModal(html, 'የሽያጭ ደረሰኝ ፕሪቪው (Receipt Preview)', true);
+}
+function buildPurchaseReceiptHtml(purId) {
+  const p = (state.purchases || []).find(x => x.id === purId);
+  if (!p) return null;
+  const due = Math.max(0, Number(p.total || 0) - Number(p.paid || 0));
+  const payLabel = p.payType === 'cash' ? 'ጥሬ ገንዘብ / ባንክ' : p.payType === 'credit' ? 'ሙሉ ዱቤ' : 'በከፊል ክፍያ';
+  const dateStr = formatEthiopianDate(p.date || todayISO());
+  return `<div class="receipt-box">
+    <div class="receipt-center">
+      <div class="receipt-logo">🌾</div>
+      <div style="font-size:9.5pt;font-weight:800;">ሰርፀ የእህል ንግድ ማዕከል</div>
+      <div style="font-size:6.9pt;">Sertse Grain Trading Hub</div>
+      <div style="font-size:7.4pt;font-weight:700;margin-top:2px;">የግዢ ደረሰኝ (Purchase Receipt)</div>
+    </div>
     <div class="receipt-divider"></div>
-    <div class="receipt-center" style="font-size:6.5pt;">የታተመበት ቀን: ${esc(formatEthiopianDate(todayISO()))}</div>
+    <div class="receipt-row"><span>ደረሰኝ #:</span><b>${esc(p.id)}</b></div>
+    <div class="receipt-row"><span>ቀን:</span><b>${esc(dateStr)}</b></div>
+    <div class="receipt-row"><span>አቅራቢ:</span><b>${esc(p.supplier || 'አቅራቢ')}</b></div>
+    ${p.origin ? `<div class="receipt-row"><span>ቦታ:</span><span>${esc(p.origin)}</span></div>` : ''}
+    <div class="receipt-row"><span>ክፍያ ሁኔታ:</span><span>${esc(payLabel)}</span></div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-row"><span>እህል:</span><b>${esc(p.grainName)}</b></div>
+    <div class="receipt-row"><span>መጠን:</span><b>${fmtQ(p.qtyKg)} (${Number(p.qtyKg || 0).toFixed(0)} ኪ.ግ)</b></div>
+    <div class="receipt-row"><span>የአንድ ኩ ዋጋ:</span><span>${fmtETB(p.buyPriceQ || 0)}</span></div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-row"><span>ጠቅላላ ዋጋ:</span><b>${fmtETB(p.total || 0)}</b></div>
+    <div class="receipt-row"><span>የተከፈለ:</span><b>${fmtETB(p.paid || 0)}</b></div>
+    <div class="receipt-row"><span>ቀሪ ሂሳብ:</span><b>${fmtETB(due)}</b></div>
+  </div>`;
+}
+function previewPurchaseReceipt(purId) {
+  const html = buildPurchaseReceiptHtml(purId);
+  if (!html) { toast('ግዢው አልተገኘም'); return; }
+  openPrintPreviewModal(html, 'የግዢ ደረሰኝ ፕሪቪው (Purchase Preview)', true);
+}
+function openPrintPreviewModal(html, title, isReceipt) {
+  window._pendingPreviewHtml = html;
+  window._pendingPreviewIsReceipt = !!isReceipt;
+  openModal(title || 'ፕሪቪው (Print Preview)',
+    `<div style="background:#f5f3ee;padding:14px;border-radius:10px;display:flex;justify-content:center;overflow:auto;">
+      <div style="background:#fff;padding:14px;border:1px solid var(--line);border-radius:8px;${isReceipt ? 'width:310px;' : 'width:100%;max-width:760px;'}">${html}</div>
+    </div>`,
+    `<button type="button" class="btn" onclick="closeModal()">ዝጋ</button>
+     <button type="button" class="btn btn-primary" onclick="executePreviewPrint()">🖨️ አሁን ፕሪንት አድርግ</button>`
+  );
+}
+function executePreviewPrint() {
+  const html = window._pendingPreviewHtml || '';
+  const isReceipt = !!window._pendingPreviewIsReceipt;
+  closeModal();
+  if (isReceipt) printReceiptLayer(html);
+  else printHtmlLayer(html);
+}
+
+function printSaleReceipt(saleId) {
+  const s = (state.sales || []).find(x => x.id === saleId);
+  if (!s) { toast('ሽያጩ አልተገኘም'); return; }
+  const due = Math.max(0, Number(s.total || 0) - Number(s.paid || 0));
+  const payLabel = s.payType === 'cash' ? 'ጥሬ ገንዘብ / ባንክ' : s.payType === 'credit' ? 'ሙሉ ዱቤ' : 'በከፊል ክፍያ';
+  const dateStr = formatEthiopianDate(s.date || todayISO());
+  const receiptHtml = `<div class="receipt-box">
+    <div class="receipt-center">
+      <div class="receipt-logo">🌾</div>
+      <div style="font-size:9.5pt;font-weight:800;">ሰርፀ የእህል ንግድ ማዕከል</div>
+      <div style="font-size:6.9pt;">Sertse Grain Trading Hub</div>
+      <div style="font-size:7.4pt;font-weight:700;margin-top:2px;">የሽያጭ ደረሰኝ (Sales Receipt)</div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-row"><span>ደረሰኝ #:</span><b>${esc(s.id)}</b></div>
+    <div class="receipt-row"><span>ቀን:</span><b>${esc(dateStr)}</b></div>
+    <div class="receipt-row"><span>ደንበኛ:</span><b>${esc(s.customer || 'ተራ ደንበኛ')}</b></div>
+    ${s.phone ? `<div class="receipt-row"><span>ስልክ:</span><span>${esc(s.phone)}</span></div>` : ''}
+    <div class="receipt-row"><span>ክፍያ ሁኔታ:</span><span>${esc(payLabel)}</span></div>
+    <div class="receipt-divider"></div>
+    <div style="font-weight:700;margin-bottom:2px;">ዝርዝር (Item Details)</div>
+    <div class="receipt-row"><span>እህል:</span><b>${esc(s.grainName)}</b></div>
+    <div class="receipt-row"><span>መጠን:</span><b>${fmtQ(s.qtyKg)} (${Number(s.qtyKg || 0).toFixed(0)} ኪ.ግ)</b></div>
+    <div class="receipt-row"><span>የአንድ ኩ ዋጋ:</span><span>${fmtETB(s.unitPriceQ || 0)}</span></div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-row"><span>ጠቅላላ ዋጋ:</span><b>${fmtETB(s.total || 0)}</b></div>
+    <div class="receipt-row"><span>የተከፈለ:</span><b>${fmtETB(s.paid || 0)}</b></div>
+    <div class="receipt-row"><span>ቀሪ ሂሳብ:</span><b>${fmtETB(due)}</b></div>
+    ${due > 0.01 ? `<div class="receipt-balance-box">⚠️ ይህን ያህል ቀሪ ሂሳብ ይኖርብዎታል፡ ${fmtETB(due)}</div>` : `<div class="receipt-center" style="margin-top:4px;font-weight:700;">✅ ሙሉ በሙሉ ተከፍሏል — እናመሰግናለን!</div>`}
   </div>`;
   printReceiptLayer(receiptHtml);
 }
@@ -806,6 +893,7 @@ function openReportsModal(){
     <div id="rpt-preview-box" class="preview-box" style="max-height:340px;overflow-y:auto;"></div>
   `, `
     <button type="button" class="btn" onclick="closeModal()">ዝጋ</button>
+    <button type="button" class="btn btn-soft" onclick="openPrintPreviewModal(buildSmartReportHtml(), 'የሪፖርት እይታ (Report Preview)', false)">👁️ ፕሪቪው (Preview)</button>
     <button type="button" class="btn btn-primary" onclick="printSmartReport()">🖨️ ፕሪንት አድርግ (Compact)</button>
   `);
   window._rptPeriod = 'daily';
@@ -1491,6 +1579,98 @@ function printSmartReport(){
       setCard.style.opacity = '0.6';
     } else if (setCard) {
       setCard.style.opacity = '';
+    }
+  };
+})();
+</script>
+
+
+<script>
+(function(){
+  async function downloadPdfFromHtml(htmlContent, filename, isReceipt) {
+    // Load html2pdf dynamically if online
+    if (!window.html2pdf && typeof navigator !== 'undefined' && navigator.onLine) {
+      await new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+        s.onload = resolve;
+        s.onerror = resolve;
+        document.head.appendChild(s);
+      });
+    }
+    const holder = document.createElement('div');
+    holder.style.position = 'fixed';
+    holder.style.left = '-9999px';
+    holder.style.top = '0';
+    holder.style.background = '#fff';
+    holder.style.color = '#000';
+    holder.style.fontFamily = 'var(--font-ethiopic)';
+    holder.style.width = isReceipt ? '76mm' : '194mm';
+    holder.style.padding = isReceipt ? '4mm' : '8mm';
+    holder.innerHTML = htmlContent;
+    document.body.appendChild(holder);
+
+    try {
+      if (window.html2pdf) {
+        const opt = {
+          margin: isReceipt ? 2 : 6,
+          filename: filename || 'sertse-report.pdf',
+          image: { type: 'jpeg', quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: isReceipt ? [80, 200] : 'a4', orientation: 'portrait' }
+        };
+        await window.html2pdf().set(opt).from(holder).save();
+        toast(currentLang === 'en' ? 'PDF downloaded' : 'PDF ተወርዷል');
+      } else {
+        // Offline fallback: open print preview so user can Save as PDF
+        if (isReceipt) printReceiptLayer(htmlContent);
+        else printHtmlLayer(htmlContent);
+      }
+    } finally {
+      document.body.removeChild(holder);
+    }
+  }
+
+  window.downloadReportPdf = function() {
+    const html = typeof buildSmartReportHtml === 'function' ? buildSmartReportHtml() : '';
+    const rng = typeof getReportRange === 'function' ? getReportRange() : { from: todayISO(), to: todayISO() };
+    downloadPdfFromHtml(html, `sertse-report-${rng.from}-to-${rng.to}.pdf`, false);
+  };
+
+  window.downloadPreviewPdf = function() {
+    const html = window._pendingPreviewHtml || '';
+    const isReceipt = !!window._pendingPreviewIsReceipt;
+    if (!html) return;
+    downloadPdfFromHtml(html, `${isReceipt ? 'receipt' : 'report'}-${todayISO()}.pdf`, isReceipt);
+  };
+
+  const _origOpenReportsModal = window.openReportsModal;
+  window.openReportsModal = function() {
+    _origOpenReportsModal();
+    const foot = document.getElementById('modal-foot');
+    if (foot && !foot.querySelector('[data-pdf-dl]')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-soft';
+      btn.setAttribute('data-pdf-dl', '1');
+      btn.innerHTML = '📥 PDF አውርድ';
+      btn.onclick = () => window.downloadReportPdf();
+      foot.appendChild(btn);
+    }
+  };
+
+  const _origOpenPrintPreviewModal = window.openPrintPreviewModal;
+  window.openPrintPreviewModal = function(html, title, isReceipt) {
+    _origOpenPrintPreviewModal(html, title, isReceipt);
+    const foot = document.getElementById('modal-foot');
+    if (foot && !foot.querySelector('[data-pdf-dl]')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-soft';
+      btn.setAttribute('data-pdf-dl', '1');
+      btn.innerHTML = '📥 PDF አውርድ';
+      btn.onclick = () => window.downloadPreviewPdf();
+      foot.appendChild(btn);
     }
   };
 })();
