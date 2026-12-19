@@ -1813,5 +1813,43 @@ function printSmartReport(){
 })();
 </script>
 
+
+<script>
+/* AUTO_SYNC_AFTER_PURCHASE */
+(function(){
+  function triggerAutoSync(){
+    try {
+      if (typeof enqueueSyncOp === 'function') {
+        enqueueSyncOp('purchase_sync', { ts: Date.now() });
+      }
+      if (typeof flushSyncQueue === 'function') {
+        Promise.resolve(flushSyncQueue()).catch(function(){});
+      }
+      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushSnapshot === 'function' && typeof state !== 'undefined') {
+        Promise.resolve(window.FirebaseSyncBridge.pushSnapshot(state)).catch(function(){});
+      }
+    } catch (e) {
+      console.warn('AutoSync error:', e);
+    }
+  }
+  window.addEventListener('DOMContentLoaded', function(){
+    if (typeof window.submitPurchase === 'function' && !window.submitPurchase.__autoSyncWrapped) {
+      var orig = window.submitPurchase;
+      var wrapped = function(){
+        var res = orig.apply(this, arguments);
+        try {
+          if (typeof renderHistories === 'function') renderHistories();
+          if (typeof renderFormSelects === 'function') renderFormSelects();
+        } catch(e){}
+        triggerAutoSync();
+        return res;
+      };
+      wrapped.__autoSyncWrapped = true;
+      window.submitPurchase = wrapped;
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
