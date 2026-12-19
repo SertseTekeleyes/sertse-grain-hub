@@ -236,6 +236,25 @@ window.FirebaseSyncBridge = {
     return { ok: true };
   },
 
+  async syncCollectionDeletions(col, keepIds) {
+    if (!auth.currentUser) return { ok: false, reason: "not_authenticated" };
+    if (!HUB_COLLECTIONS.includes(col)) return { ok: false, reason: "invalid_collection" };
+    const keepSet = new Set((keepIds || []).map(x => sanitizeId(x, col)));
+    const snap = await getDocs(collection(db, col));
+    const batch = writeBatch(db);
+    let delCount = 0;
+    for (const d of snap.docs) {
+      const id = d.id;
+      const dataId = d.data()?.id;
+      if (!keepSet.has(id) && (!dataId || !keepSet.has(sanitizeId(dataId, col)))) {
+        batch.delete(d.ref);
+        delCount++;
+      }
+    }
+    if (delCount > 0) await batch.commit();
+    return { ok: true, deleted: delCount };
+  },
+
   subscribeAll(onUpdate) {
     if (!auth.currentUser || typeof onUpdate !== "function") return () => {};
     const unsubs = HUB_COLLECTIONS.map(col =>
