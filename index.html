@@ -711,10 +711,10 @@
     function renderHistories(){document.getElementById('sales-history-tbody').innerHTML=state.sales.map(s=>`<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(s.grainName)}</td><td>${fmtQ(s.qtyKg)}</td><td>${fmtETB(s.total)}</td><td>${fmtETB(s.realizedPL)}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው & ፕሪንት" onclick="previewSaleReceipt('${s.id}')">👁️</button> ${renderOwnerActions(`openEditSaleModal('${s.id}')`,`deleteSale('${s.id}')`)}</td></tr>`).join('')||'<tr><td colspan="7" class="card-sub">ምንም ሽያጭ የለም</td></tr>';document.getElementById('purchases-history-tbody').innerHTML=state.purchases.map(p=>`<tr><td>${esc(formatEthiopianDate(p.date))}</td><td>${esc(p.supplier)}</td><td>${esc(p.grainName)}</td><td>${esc(p.origin||'--')}</td><td>${fmtQ(p.qtyKg)}</td><td>${fmtETB(p.total)}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው & ፕሪንት" onclick="previewPurchaseReceipt('${p.id}')">👁️</button> ${renderOwnerActions(`openEditPurchaseModal('${p.id}')`,`deletePurchase('${p.id}')`)}</td></tr>`).join('')||'<tr><td colspan="7" class="card-sub">ምንም ግዢ የለም</td></tr>';}
     function openEditSaleModal(id){if(!canAssistantEdit()){switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');return;}const s=state.sales.find(x=>x.id===id);if(!s)return;openModal(`ሽያጭ አርም — ${s.id}`,`<div class="form-grid"><div class="field"><label>ቀን</label><div id="es-date-picker"></div></div><div class="field"><label>ደንበኛ</label><input id="es-customer" value="${esc(s.customer)}" /></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="es-qty-q" step="0.01" value="${(s.qtyKg/100).toFixed(2)}" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="es-price-q" step="0.01" value="${s.unitPriceQ}" /></div><div class="field"><label>የተከፈለ</label><input type="number" id="es-paid" step="0.01" value="${s.paid}" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="saveSaleEdits('${id}')">አስቀምጥ</button>`);mountEthDatePicker('es-date-picker','es-date',s.date||todayISO());}
     function saveSaleEdits(id){const s=state.sales.find(x=>x.id===id);if(!s)return;s.date=readEthDatePicker('es-date',s.date||todayISO());s.customer=(document.getElementById('es-customer')?.value||s.customer).trim();const qtyKg=Math.max(1,Number(document.getElementById('es-qty-q')?.value||0.01)*100),priceQ=Math.max(0,Number(document.getElementById('es-price-q')?.value||0));s.qtyKg=qtyKg;s.unitPriceQ=priceQ;s.total=(qtyKg/100)*priceQ;s.paid=Math.min(s.total,Math.max(0,Number(document.getElementById('es-paid')?.value||0)));s.realizedPL=(qtyKg/100)*(priceQ-Number(s.costPriceQ||0));reconcileAllGrainStocks();saveState();closeModal();renderAll();}
-    function deleteSale(id){if(!isOwnerLoggedIn){switchView('settings');return;}openDeleteConfirmModal({title:id,subtitle:'ሽያጭ ሰርዝ',onConfirm:()=>{state.sales=state.sales.filter(s=>s.id!==id);reconcileAllGrainStocks();saveState();renderAll();}});}
+    function deleteSale(id){if(!isOwnerLoggedIn){switchView('settings');return;}openDeleteConfirmModal({title:id,subtitle:'ሽያጭ ሰርዝ',onConfirm:async()=>{state.sales=state.sales.filter(s=>s.id!==id);state.customerCredits=(state.customerCredits||[]).map(acc=>({...acc,items:(acc.items||[]).filter(it=>it.ref!==id)})).filter(acc=>(acc.items||[]).length>0||Number(acc.paid||0)>0);reconcileAllGrainStocks();addLog('sale',`Deleted sale ${id}`);saveState();renderAll();try{if(window.FirebaseSyncBridge?.deleteDoc)await window.FirebaseSyncBridge.deleteDoc('sales',id);}catch{}}});}
     function openEditPurchaseModal(id){if(!canAssistantEdit()){switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');return;}const p=state.purchases.find(x=>x.id===id);if(!p)return;openModal(`ግዢ አርም — ${p.id}`,`<div class="form-grid"><div class="field"><label>ቀን</label><div id="ep-date-picker"></div></div><div class="field"><label>አቅራቢ</label><input id="ep-supplier" value="${esc(p.supplier)}" /></div><div class="field"><label>ቦታ</label><input id="ep-origin" value="${esc(p.origin||'')}" /></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="ep-qty-q" step="0.01" value="${(p.qtyKg/100).toFixed(2)}" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="ep-buy-q" step="0.01" value="${p.buyPriceQ}" /></div><div class="field"><label>የተከፈለ</label><input type="number" id="ep-paid" step="0.01" value="${p.paid}" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="savePurchaseEdits('${id}')">አስቀምጥ</button>`);mountEthDatePicker('ep-date-picker','ep-date',p.date||todayISO());}
     function savePurchaseEdits(id){const p=state.purchases.find(x=>x.id===id);if(!p)return;p.date=readEthDatePicker('ep-date',p.date||todayISO());p.supplier=(document.getElementById('ep-supplier')?.value||p.supplier).trim();p.origin=(document.getElementById('ep-origin')?.value||'').trim();const qtyQ=Math.max(0.01,Number(document.getElementById('ep-qty-q')?.value||0.01)),buyQ=Math.max(0,Number(document.getElementById('ep-buy-q')?.value||0));p.qtyQ=qtyQ;p.qtyKg=qtyQ*100;p.buyPriceQ=buyQ;p.total=qtyQ*buyQ;p.paid=Math.min(p.total,Math.max(0,Number(document.getElementById('ep-paid')?.value||0)));reconcileAllGrainStocks();saveState();closeModal();renderAll();}
-    function deletePurchase(id){if(!isOwnerLoggedIn){switchView('settings');return;}openDeleteConfirmModal({title:id,subtitle:'ግዢ ሰርዝ',onConfirm:()=>{state.purchases=state.purchases.filter(p=>p.id!==id);reconcileAllGrainStocks();saveState();renderAll();}});}
+    function deletePurchase(id){if(!isOwnerLoggedIn){switchView('settings');return;}openDeleteConfirmModal({title:id,subtitle:'ግዢ ሰርዝ',onConfirm:async()=>{state.purchases=state.purchases.filter(p=>p.id!==id);state.supplierCredits=(state.supplierCredits||[]).map(acc=>({...acc,items:(acc.items||[]).filter(it=>it.ref!==id)})).filter(acc=>(acc.items||[]).length>0||Number(acc.paid||0)>0);reconcileAllGrainStocks();addLog('purchase',`Deleted purchase ${id}`);saveState();renderAll();try{if(window.FirebaseSyncBridge?.deleteDoc)await window.FirebaseSyncBridge.deleteDoc('purchases',id);}catch{}}});}
 
     function setLogFilter(mode){logFilterMode=mode;document.querySelectorAll('[data-lfilter]').forEach(b=>b.classList.toggle('active',b.dataset.lfilter===mode));const bar=document.getElementById('logs-custom-range-bar');if(bar){bar.style.display=mode==='custom'?'':'none';if(mode==='custom'){mountEthDatePicker('logs-range-from-picker','lgf',customLogFrom);mountEthDatePicker('logs-range-to-picker','lgt',customLogTo);}}renderLogs();}
     function applyLogsCustomRange(){let from=readEthDatePicker('lgf',customLogFrom),to=readEthDatePicker('lgt',customLogTo);if(from>to){const t=from;from=to;to=t;}customLogFrom=from;customLogTo=to;renderLogs();}
@@ -1810,44 +1810,6 @@ function printSmartReport(){
       foot.appendChild(btn);
     }
   };
-})();
-</script>
-
-
-<script>
-/* AUTO_SYNC_AFTER_PURCHASE */
-(function(){
-  function triggerAutoSync(){
-    try {
-      if (typeof enqueueSyncOp === 'function') {
-        enqueueSyncOp('purchase_sync', { ts: Date.now() });
-      }
-      if (typeof flushSyncQueue === 'function') {
-        Promise.resolve(flushSyncQueue()).catch(function(){});
-      }
-      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushSnapshot === 'function' && typeof state !== 'undefined') {
-        Promise.resolve(window.FirebaseSyncBridge.pushSnapshot(state)).catch(function(){});
-      }
-    } catch (e) {
-      console.warn('AutoSync error:', e);
-    }
-  }
-  window.addEventListener('DOMContentLoaded', function(){
-    if (typeof window.submitPurchase === 'function' && !window.submitPurchase.__autoSyncWrapped) {
-      var orig = window.submitPurchase;
-      var wrapped = function(){
-        var res = orig.apply(this, arguments);
-        try {
-          if (typeof renderHistories === 'function') renderHistories();
-          if (typeof renderFormSelects === 'function') renderFormSelects();
-        } catch(e){}
-        triggerAutoSync();
-        return res;
-      };
-      wrapped.__autoSyncWrapped = true;
-      window.submitPurchase = wrapped;
-    }
-  });
 })();
 </script>
 
