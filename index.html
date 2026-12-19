@@ -1456,6 +1456,143 @@ function printSmartReport(){
 })();
 </script>
 
+  
+<script>
+(function(){
+  const CREDIT_TYPES = new Set(['credit', 'partial']);
+
+  function updateCreditNameRequirements() {
+    const sPay = document.getElementById('sale-pay-type')?.value || 'cash';
+    const sCust = document.getElementById('sale-customer');
+    const sLbl = document.getElementById('sale-customer-label');
+    const sReq = CREDIT_TYPES.has(sPay);
+    if (sCust) {
+      sCust.required = sReq;
+      sCust.placeholder = sReq
+        ? (currentLang === 'en' ? 'Customer name (REQUIRED for credit/partial)' : 'የደንበኛ ስም (በዱቤ / በከፊል ግዴታ ነው)')
+        : (currentLang === 'en' ? 'Customer Name (Optional)' : 'የደንበኛ ስም (አማራጭ)');
+    }
+    if (sLbl) {
+      sLbl.textContent = sReq
+        ? (currentLang === 'en' ? 'Customer Name * (Required)' : 'የደንበኛ ስም * (ግዴታ)')
+        : I18N[currentLang].lblCustomerOpt;
+    }
+
+    const pPay = document.getElementById('pur-pay-type')?.value || 'cash';
+    const pSupp = document.getElementById('pur-supplier');
+    const pLbl = pSupp?.closest('.field')?.querySelector('label');
+    const pReq = CREDIT_TYPES.has(pPay);
+    if (pSupp) {
+      pSupp.required = pReq;
+      pSupp.placeholder = pReq
+        ? (currentLang === 'en' ? 'Supplier name (REQUIRED for credit/partial)' : 'የአቅራቢ ስም (በዱቤ / በከፊል ግዴታ ነው)')
+        : (currentLang === 'en' ? 'Supplier Name (Optional)' : 'የአቅራቢ ስም');
+    }
+    if (pLbl) {
+      pLbl.textContent = pReq
+        ? (currentLang === 'en' ? 'Supplier Name * (Required)' : 'የአቅራቢ ስም * (ግዴታ)')
+        : (currentLang === 'en' ? 'Supplier Name' : 'የአቅራቢ ስም');
+    }
+  }
+
+  const _origOnSalePay = window.onSalePayTypeChange;
+  window.onSalePayTypeChange = function() {
+    if (typeof _origOnSalePay === 'function') _origOnSalePay();
+    updateCreditNameRequirements();
+  };
+
+  const _origOnPurPay = window.onPurPayTypeChange;
+  window.onPurPayTypeChange = function() {
+    if (typeof _origOnPurPay === 'function') _origOnPurPay();
+    updateCreditNameRequirements();
+  };
+
+  const _origSubmitSale = window.submitSale;
+  window.submitSale = function(e) {
+    const payType = document.getElementById('sale-pay-type')?.value || 'cash';
+    const cust = (document.getElementById('sale-customer')?.value || '').trim();
+    if (CREDIT_TYPES.has(payType) && !cust) {
+      e.preventDefault();
+      toast(currentLang === 'en' ? 'Customer name is required for credit or partial sales' : 'በዱቤ ወይም በከፊል ክፍያ ሽያጭ የደንበኛ ስም ግዴታ ነው');
+      document.getElementById('sale-customer')?.focus();
+      return;
+    }
+    return _origSubmitSale(e);
+  };
+
+  const _origSubmitPurchase = window.submitPurchase;
+  window.submitPurchase = function(e) {
+    const payType = document.getElementById('pur-pay-type')?.value || 'cash';
+    const supp = (document.getElementById('pur-supplier')?.value || '').trim();
+    if (CREDIT_TYPES.has(payType) && !supp) {
+      e.preventDefault();
+      toast(currentLang === 'en' ? 'Supplier name is required for credit or partial purchases' : 'በዱቤ ወይም በከፊል ክፍያ ግዢ የአቅራቢ ስም ግዴታ ነው');
+      document.getElementById('pur-supplier')?.focus();
+      return;
+    }
+    const r = _origSubmitPurchase(e);
+    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+    state.syncQueue.push({
+      type: 'state_snapshot',
+      txId: 'pur-' + Date.now(),
+      clientTimestamp: new Date().toISOString(),
+      payload: state
+    });
+    saveState();
+    if (navigator.onLine && typeof window.syncWithBackend === 'function') window.syncWithBackend();
+    return r;
+  };
+
+  const COLS = [
+    'grains','purchases','sales','baltinaBatches','returns',
+    'customerCredits','supplierCredits','brokers','logs','assistants'
+  ];
+
+  function mergeCollection(col, remoteRows) {
+    if (!Array.isArray(remoteRows)) return;
+    const localRows = Array.isArray(state[col]) ? state[col] : [];
+    const map = new Map();
+    for (const r of localRows) {
+      if (r && r.id) map.set(String(r.id), r);
+    }
+    for (const r of remoteRows) {
+      if (!r || !r.id) continue;
+      const key = String(r.id);
+      const ex = map.get(key);
+      if (col === 'sales' && ex && ex.syncStatus === 'pending') {
+        map.set(key, ex);
+      } else {
+        map.set(key, r);
+      }
+    }
+    state[col] = Array.from(map.values());
+  }
+
+  window.applyFirebaseSnapshot = function(data) {
+    if (!data || typeof data !== 'object') return;
+    for (const col of COLS) {
+      if (Array.isArray(data[col])) mergeCollection(col, data[col]);
+    }
+    reconcileAllGrainStocks();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    renderAll();
+  };
+
+  window.applyFirebaseCollection = function(col, rows) {
+    if (!COLS.includes(col)) return;
+    mergeCollection(col, rows);
+    reconcileAllGrainStocks();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    renderAll();
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    updateCreditNameRequirements();
+  });
+})();
+</script>
+
+
   <script type="module" src="./firebase.js"></script>
 
 <script>
