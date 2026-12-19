@@ -737,6 +737,456 @@
 
     // Firestore Collections to purge in Firebase Console for a fresh start:
     // grains, purchases, sales, baltinaBatches, returns, customerCredits, supplierCredits, brokers, logs, assistants
+  
+<script>
+(function(){
+  const DEVICE_ID_KEY = 'sertse_device_id_v1';
+  function getDeviceId() {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id = 'dev-' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  }
+
+  // Bilingual grain dictionary (AM <-> EN)
+  const GRAIN_DICT = {
+    'ጤፍ': ['Teff', 'Eragrostis tef', 'Abyssinian lovegrass'],
+    'ነጭ ጤፍ': ['White Teff', 'Magna Teff', 'Ivory Teff'],
+    'ቀይ ጤፍ': ['Red Teff', 'Brown Teff', 'Ruby Teff'],
+    'ሰርጎኛ ጤፍ': ['Sergogna Teff', 'Mixed Teff', 'Amber Teff'],
+    'ስንዴ': ['Wheat', 'Durum Wheat', 'Bread Wheat'],
+    'በቆሎ': ['Maize', 'Corn', 'Field Corn'],
+    'ገብስ': ['Barley', 'Hulled Barley', 'Pearl Barley'],
+    'ሽንብራ': ['Chickpeas', 'Garbanzo Beans', 'Bengal Gram'],
+    'ምስር': ['Lentils', 'Red Lentils', 'Split Lentils'],
+    'አተር': ['Field Peas', 'Green Peas', 'Split Peas'],
+    'ባቄላ': ['Fava Beans', 'Broad Beans', 'Horse Beans'],
+    'ማሽላ': ['Sorghum', 'Milo', 'Grain Sorghum'],
+    'ኑግ': ['Niger Seed', 'Noug', 'Black Seed'],
+    'ሰሊጥ': ['Sesame', 'Sesame Seed', 'White Sesame'],
+    'ሩዝ': ['Rice', 'White Rice', 'Basmati Rice'],
+    'ሽሮ': ['Shiro', 'Spiced Chickpea Flour', 'Roasted Pulse Flour'],
+    'የአተር ሽሮ': ['Pea Shiro', 'Field Pea Flour', 'Spiced Pea Flour'],
+    'የሽንብራ ሽሮ': ['Chickpea Shiro', 'Roasted Chickpea Flour', 'Kik Shiro']
+  };
+  const GRAIN_REV = {};
+  Object.entries(GRAIN_DICT).forEach(([am, list]) => {
+    list.forEach(en => { GRAIN_REV[en.toLowerCase()] = am; });
+  });
+
+  function resolveGrainPair(amName, enName) {
+    const cleanAm = String(amName || '').trim();
+    let cleanEn = String(enName || '').trim();
+    if (!cleanEn && cleanAm) {
+      if (GRAIN_DICT[cleanAm]) cleanEn = GRAIN_DICT[cleanAm][0];
+      else {
+        const hit = Object.keys(GRAIN_DICT).find(k => cleanAm.includes(k));
+        if (hit) cleanEn = GRAIN_DICT[hit][0];
+      }
+    }
+    if (!cleanAm && cleanEn && GRAIN_REV[cleanEn.toLowerCase()]) {
+      return { nameAm: GRAIN_REV[cleanEn.toLowerCase()], nameEn: cleanEn };
+    }
+    return { nameAm: cleanAm || cleanEn, nameEn: cleanEn || cleanAm };
+  }
+
+  function displayGrainName(grainOrName) {
+    if (grainOrName && typeof grainOrName === 'object') {
+      if (currentLang === 'en') {
+        if (grainOrName.nameEn) return grainOrName.nameEn;
+        const p = resolveGrainPair(grainOrName.name || grainOrName.nameAm || '', '');
+        return p.nameEn || grainOrName.name || '';
+      }
+      return grainOrName.nameAm || grainOrName.name || grainOrName.nameEn || '';
+    }
+    const raw = String(grainOrName || '').trim();
+    if (!raw) return '';
+    if (currentLang === 'en') {
+      if (GRAIN_DICT[raw]) return GRAIN_DICT[raw][0];
+      const hit = Object.keys(GRAIN_DICT).find(k => raw.includes(k));
+      return hit ? GRAIN_DICT[hit][0] : raw;
+    }
+    return GRAIN_REV[raw.toLowerCase()] || raw;
+  }
+
+  // Online dictionary suggestion (MyMemory free API + local dictionary fallback)
+  let _suggestTimer = null;
+  async function fetchGrainSuggestions(amText, targetInputId, targetBoxId, autoPick = true) {
+    const box = document.getElementById(targetBoxId);
+    const inp = document.getElementById(targetInputId);
+    if (!box || !inp) return;
+    const q = String(amText || '').trim();
+    if (!q) { box.innerHTML = ''; return; }
+
+    const candidates = [];
+    const pushCand = (v) => {
+      const s = String(v || '').trim();
+      if (s && !candidates.some(x => x.toLowerCase() === s.toLowerCase())) candidates.push(s);
+    };
+
+    if (GRAIN_DICT[q]) GRAIN_DICT[q].forEach(pushCand);
+    Object.keys(GRAIN_DICT).forEach(k => {
+      if (q.includes(k) || k.includes(q)) GRAIN_DICT[k].forEach(pushCand);
+    });
+
+    try {
+      if (navigator.onLine) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 2500);
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=am|en`;
+        const resp = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(t);
+        if (resp.ok) {
+          const data = await resp.json();
+          const tr = data?.responseData?.translatedText;
+          if (tr && !/MYMEMORY WARNING/i.test(tr)) pushCand(tr);
+          (data?.matches || []).slice(0, 3).forEach(m => {
+            if (m.translation && !/MYMEMORY WARNING/i.test(m.translation)) pushCand(m.translation);
+          });
+        }
+      }
+    } catch {}
+
+    if (!candidates.length) pushCand(q);
+
+    if (autoPick && (!inp.value || inp.dataset.autoPicked === '1')) {
+      inp.value = candidates[0];
+      inp.dataset.autoPicked = '1';
+    }
+
+    box.innerHTML = candidates.slice(0, 5).map(c =>
+      `<button type="button" class="btn btn-sm btn-soft" style="margin:2px;" onclick="window.__pickGrainEn('${targetInputId}','${c.replace(/'/g,"\\'")}')">${esc(c)}</button>`
+    ).join('');
+  }
+
+  window.__pickGrainEn = function(inputId, val) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    inp.value = val;
+    inp.dataset.autoPicked = '0';
+  };
+
+  window.__scheduleGrainSuggest = function(amInputId, enInputId, boxId) {
+    const amVal = document.getElementById(amInputId)?.value || '';
+    clearTimeout(_suggestTimer);
+    _suggestTimer = setTimeout(() => fetchGrainSuggestions(amVal, enInputId, boxId, true), 260);
+  };
+
+  function ensurePurchaseEnField() {
+    const wrap = document.getElementById('pur-new-name-wrap');
+    const amInp = document.getElementById('pur-new-name');
+    if (!wrap || !amInp) return;
+    if (!document.getElementById('pur-new-name-en')) {
+      const enField = document.createElement('div');
+      enField.className = 'field';
+      enField.id = 'pur-new-name-en-wrap';
+      enField.innerHTML = `<label data-i18n="lblGrainEn">English Name (Auto / Dictionary)</label><input type="text" id="pur-new-name-en" placeholder="e.g. White Teff" oninput="this.dataset.autoPicked='0'" /><div id="pur-en-suggestions" style="margin-top:4px;"></div>`;
+      wrap.parentNode.insertBefore(enField, wrap.nextSibling);
+      amInp.addEventListener('input', () => window.__scheduleGrainSuggest('pur-new-name', 'pur-new-name-en', 'pur-en-suggestions'));
+    }
+    const show = document.getElementById('pur-grain')?.value === '__NEW__';
+    const enWrap = document.getElementById('pur-new-name-en-wrap');
+    if (enWrap) enWrap.style.display = show ? '' : 'none';
+  }
+
+  // Override getGrainAvailableStockKg to preserve negative stock conflicts (Option A)
+  window.getGrainAvailableStockKg = function(grain) {
+    if (!grain) return 0;
+    const { ledgerKg } = getGrainLedgerTotalsKg(grain);
+    if (grain.stockAdjustmentKg === undefined || grain.stockAdjustmentKg === null) {
+      grain.stockAdjustmentKg = Number(grain.stockKg || 0) - ledgerKg;
+    }
+    return Number(grain.stockAdjustmentKg || 0) + ledgerKg;
+  };
+
+  function enqueueSyncOp(op) {
+    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+    if (op.txId && state.syncQueue.some(x => x.txId === op.txId)) return;
+    state.syncQueue.push({
+      ...op,
+      deviceId: getDeviceId(),
+      queuedAt: new Date().toISOString(),
+      attempts: 0
+    });
+    state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
+    saveState();
+  }
+
+  async function pushOpToBackend(op) {
+    if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function') {
+      return await window.FirebaseSyncBridge.pushOp(op);
+    }
+    const ep = (state.syncEndpoint || '').trim();
+    if (!ep || ep === '/api/grain-state') {
+      return { ok: false, reason: 'no_bridge_configured' };
+    }
+    const res = await fetch(ep, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op, deviceId: getDeviceId(), actorRole: currentAccountRole, actorEmail: currentAccountEmail })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return { ok: true };
+  }
+
+  async function flushSyncQueue(showToastOnEmpty = false) {
+    const sPill = document.getElementById('settings-sync-result');
+    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+    if (!state.syncQueue.length && state.pendingSync) {
+      enqueueSyncOp({
+        type: 'state_snapshot',
+        txId: 'snap-' + Date.now(),
+        clientTimestamp: new Date().toISOString(),
+        payload: state
+      });
+    }
+    if (!state.syncQueue.length) {
+      if (sPill) sPill.textContent = currentLang === 'en' ? 'Synced' : 'ተመሳስሏል';
+      if (showToastOnEmpty) toast(currentLang === 'en' ? 'All data is already synced' : 'ሁሉም ዳታ ቀድሞ ተመሳስሏል');
+      return;
+    }
+    const remaining = [];
+    let pushed = 0;
+    for (const op of state.syncQueue) {
+      try {
+        const r = await pushOpToBackend(op);
+        if (r && r.ok) {
+          pushed++;
+          if (op.type === 'sale_ledger') {
+            const sale = state.sales.find(s => s.id === op.saleId);
+            if (sale && sale.syncStatus !== 'conflict') sale.syncStatus = 'synced';
+          }
+        } else {
+          op.attempts = (op.attempts || 0) + 1;
+          remaining.push(op);
+        }
+      } catch {
+        op.attempts = (op.attempts || 0) + 1;
+        remaining.push(op);
+      }
+    }
+    state.syncQueue = remaining;
+    state.pendingSync = remaining.length ? { queuedAt: new Date().toISOString(), count: remaining.length } : null;
+    if (pushed > 0) addLog('sync', `Synced ${pushed} item(s)`);
+    saveState();
+    renderAll();
+    if (sPill) sPill.textContent = remaining.length ? `Pending (${remaining.length})` : (currentLang === 'en' ? 'Synced' : 'ተመሳስሏል');
+    if (pushed > 0) toast(currentLang === 'en' ? `Uploaded ${pushed} item(s) to database` : `${pushed} ሪከርድ ወደ ዳታቤዝ ተልኳል`);
+    else if (showToastOnEmpty) toast(currentLang === 'en' ? 'Saved offline; will auto-upload when online' : 'በኦፍላይን ተቀምጧል፤ ኢንተርኔት ሲመጣ በራስ-ሰር ይላካል');
+  }
+
+  window.syncWithBackend = async function() { await flushSyncQueue(true); };
+  window.addEventListener('online', () => {
+    toast(currentLang === 'en' ? 'Online detected — syncing changes...' : 'ኢንተርኔት ተመልሷል — በማመሳሰል ላይ...');
+    flushSyncQueue(false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && navigator.onLine) flushSyncQueue(false);
+  });
+
+  // Override submitSale with Timestamp + Negative Stock + Conflict Badge (Option A)
+  window.submitSale = function(e) {
+    e.preventDefault();
+    const g = state.grains.find(x => x.id === document.getElementById('sale-grain').value);
+    if (!g) { toast(currentLang === 'en' ? 'Please select a grain' : 'እህል ይምረጡ'); return; }
+    const date = readEthDatePicker('sale-date', todayISO());
+    const qty = Math.max(0.01, Number(document.getElementById('sale-qty').value || 0));
+    const qtyKg = document.getElementById('sale-unit').value === 'quintal' ? qty * 100 : qty;
+    const priceQ = Math.max(0, Number(document.getElementById('sale-price').value || 0));
+    const payType = document.getElementById('sale-pay-type').value;
+    const customer = (document.getElementById('sale-customer').value || '').trim() || I18N[currentLang].walkinName;
+    const phone = (document.getElementById('sale-phone').value || '').trim();
+    const total = (qtyKg / 100) * priceQ;
+    const paid = payType === 'cash' ? total : payType === 'credit' ? 0 : Math.min(total, Number(document.getElementById('sale-paid-now')?.value || 0));
+    const due = Math.max(0, total - paid);
+    const realizedPL = (qtyKg / 100) * (priceQ - Number(g.buyPriceQ || 0));
+
+    const availBeforeKg = getGrainAvailableStockKg(g);
+    const projectedAfterKg = availBeforeKg - qtyKg;
+    const isConflict = projectedAfterKg < -0.01;
+
+    const id = 'S-' + Date.now().toString().slice(-5);
+    const txId = 'tx-' + id + '-' + getDeviceId();
+    const clientTimestamp = new Date().toISOString();
+
+    const saleRec = {
+      id, txId, date, clientTimestamp,
+      deviceId: getDeviceId(),
+      actorRole: currentAccountRole,
+      actorEmail: currentAccountEmail,
+      customer, phone,
+      grainId: g.id, grainName: g.name, grainNameEn: g.nameEn || resolveGrainPair(g.name, '').nameEn,
+      qtyKg, unitPriceQ: priceQ, costPriceQ: Number(g.buyPriceQ || 0),
+      total, paid, payType, realizedPL,
+      syncStatus: isConflict ? 'conflict' : 'pending',
+      conflictNote: isConflict ? `Stock ${fmtQ(projectedAfterKg)}` : ''
+    };
+    state.sales.unshift(saleRec);
+
+    if (due > 0.01) {
+      let acc = state.customerCredits.find(a => a.name.toLowerCase() === customer.toLowerCase());
+      if (!acc) {
+        acc = { id: 'CC-' + Date.now().toString().slice(-4), name: customer, phone, paid: 0, items: [] };
+        state.customerCredits.push(acc);
+      }
+      acc.items.push({ ref: id, date, grainName: g.name, qtyKg, amount: due });
+    }
+
+    enqueueSyncOp({
+      type: 'sale_ledger',
+      txId, saleId: id, grainId: g.id, deltaKg: -qtyKg, clientTimestamp, sale: saleRec
+    });
+
+    document.getElementById('sale-form')?.reset();
+    onSalePayTypeChange();
+    reconcileAllGrainStocks();
+    addLog('sale', `Sale ${id} (${isConflict ? 'CONFLICT' : 'OK'}) by ${currentAccountRole}`);
+    saveState();
+    renderAll();
+    flushSyncQueue(false);
+
+    if (isConflict) {
+      toast(currentLang === 'en' ? `Saved with STOCK CONFLICT (${fmtQ(projectedAfterKg)})` : `ተመዝግቧል — STOCK CONFLICT (${fmtQ(projectedAfterKg)})`);
+    } else {
+      toast(currentLang === 'en' ? 'Sale saved' : 'ሽያጭ ተመዝግቧል');
+    }
+  };
+
+  // Enhance submitPurchase to store nameAm + nameEn
+  const _origSubmitPurchase = window.submitPurchase;
+  window.submitPurchase = function(e) {
+    const sel = document.getElementById('pur-grain')?.value;
+    const amInp = document.getElementById('pur-new-name');
+    const enInp = document.getElementById('pur-new-name-en');
+    const pair = resolveGrainPair(amInp?.value || '', enInp?.value || '');
+    if (sel === '__NEW__' && amInp) amInp.value = pair.nameAm;
+    _origSubmitPurchase(e);
+    if (sel === '__NEW__') {
+      const g = state.grains.find(x => x.name === pair.nameAm);
+      if (g) { g.nameAm = pair.nameAm; g.nameEn = pair.nameEn; saveState(); renderAll(); }
+    }
+  };
+
+  // Enhance openAddInventoryGrainModal with bilingual dictionary suggestion
+  const _origOpenAddInv = window.openAddInventoryGrainModal;
+  window.openAddInventoryGrainModal = function() {
+    _origOpenAddInv();
+    const body = document.getElementById('modal-body');
+    if (body && !document.getElementById('ag-name-en')) {
+      const grid = body.querySelector('.form-grid');
+      if (grid) {
+        const d = document.createElement('div');
+        d.className = 'field';
+        d.innerHTML = `<label>English Name (Auto / Dictionary)</label><input id="ag-name-en" placeholder="e.g. White Teff" oninput="this.dataset.autoPicked='0'" /><div id="ag-en-suggestions" style="margin-top:4px;"></div>`;
+        grid.insertBefore(d, grid.children[1] || null);
+        const am = document.getElementById('ag-name');
+        if (am) am.addEventListener('input', () => window.__scheduleGrainSuggest('ag-name', 'ag-name-en', 'ag-en-suggestions'));
+      }
+    }
+    const _origSaveInv = window.saveNewInventoryGrain;
+    window.saveNewInventoryGrain = function() {
+      const am = document.getElementById('ag-name');
+      const en = document.getElementById('ag-name-en');
+      const pair = resolveGrainPair(am?.value || '', en?.value || '');
+      if (am) am.value = pair.nameAm;
+      _origSaveInv();
+      const g = state.grains.find(x => x.name === pair.nameAm);
+      if (g) { g.nameAm = pair.nameAm; g.nameEn = pair.nameEn; saveState(); renderAll(); }
+    };
+  };
+
+  // Full EN/AM translation hook on applyTranslations + renderers
+  const _origApplyTranslations = window.applyTranslations;
+  window.applyTranslations = function() {
+    _origApplyTranslations();
+    const isEn = currentLang === 'en';
+    document.title = isEn ? 'Sertse Grain Trading Hub' : 'ሰርፀ የእህል ንግድ ማዕከል';
+    const mapText = (sel, text) => { const el = document.querySelector(sel); if (el) el.textContent = text; };
+    mapText('#view-purchases .card-title', isEn ? 'Purchase / Stock Entry' : 'ግዢ / ክምችት ማሟያ');
+    mapText('#view-purchases .section-gap .card-title', isEn ? 'Purchase History' : 'የግዢ ታሪክ');
+    mapText('#view-returns .card-title', isEn ? 'Returns & Refunds' : '↩️ የተመላሽ እና የማካካሻ መመዝገቢያ (Returns & Refunds)');
+    mapText('#view-baltina .card-title', isEn ? 'Baltina & Shiro Processing' : '⚙️ የባልትና እና ሽሮ ማቀነባበሪያ (Baltina Batch)');
+    mapText('#view-inventory .card-title', isEn ? 'Grain Inventory' : 'የእህል ክምችት');
+    mapText('#view-logs .card-title', isEn ? 'Activity Logs' : 'የእንቅስቃሴ መዝገብ');
+    const gateTitle = document.querySelector('#login-gate .card-title');
+    if (gateTitle) gateTitle.textContent = isEn ? 'Sertse Grain Trading Hub' : 'ሰርፀ የእህል ንግድ ማዕከል';
+    const gateSub = document.querySelector('#login-gate .card-sub');
+    if (gateSub) gateSub.textContent = isEn ? 'Sign in first (Owner / Assistant)' : 'መጀመሪያ በአካውንትዎ ይግቡ (Owner / Assistant)';
+  };
+
+  const _origRenderInventory = window.renderInventory;
+  window.renderInventory = function() {
+    _origRenderInventory();
+    const cards = document.querySelectorAll('#inventory-grid .inv-card');
+    cards.forEach((card, idx) => {
+      const g = state.grains[idx];
+      if (!g) return;
+      const b = card.querySelector('b');
+      if (b) b.textContent = displayGrainName(g);
+      if (getGrainAvailableStockKg(g) < -0.01) {
+        card.style.borderColor = 'var(--danger)';
+        const badge = document.createElement('span');
+        badge.className = 'badge b-danger';
+        badge.textContent = 'STOCK CONFLICT';
+        card.prepend(badge);
+      }
+    });
+  };
+
+  const _origRenderHistories = window.renderHistories;
+  window.renderHistories = function() {
+    _origRenderHistories();
+    const rows = document.querySelectorAll('#sales-history-tbody tr');
+    rows.forEach((tr, idx) => {
+      const s = state.sales[idx];
+      if (!s) return;
+      const cells = tr.querySelectorAll('td');
+      if (cells[2]) cells[2].textContent = displayGrainName({ name: s.grainName, nameEn: s.grainNameEn });
+      if (s.syncStatus === 'conflict' && cells[0]) {
+        cells[0].innerHTML += ' <span class="badge b-danger">CONFLICT</span>';
+      }
+    });
+    const prows = document.querySelectorAll('#purchases-history-tbody tr');
+    prows.forEach((tr, idx) => {
+      const p = state.purchases[idx];
+      if (!p) return;
+      const g = state.grains.find(x => x.id === p.grainId || x.name === p.grainName);
+      const cells = tr.querySelectorAll('td');
+      if (cells[2]) cells[2].textContent = displayGrainName(g || p.grainName);
+    });
+  };
+
+  const _origRenderFormSelects = window.renderFormSelects;
+  window.renderFormSelects = function() {
+    _origRenderFormSelects();
+    ensurePurchaseEnField();
+    const sSel = document.getElementById('sale-grain');
+    if (sSel) {
+      Array.from(sSel.options).forEach(opt => {
+        if (!opt.value) return;
+        const g = state.grains.find(x => x.id === opt.value);
+        if (g) opt.textContent = `${displayGrainName(g)} (${fmtQ(g.stockKg)})`;
+      });
+    }
+  };
+
+  const _origRenderDashboard = window.renderDashboard;
+  window.renderDashboard = function() {
+    _origRenderDashboard();
+    const conflicts = state.sales.filter(s => s.syncStatus === 'conflict').length + state.grains.filter(g => getGrainAvailableStockKg(g) < -0.01).length;
+    const pending = (state.syncQueue || []).length;
+    const alertEl = document.getElementById('alerts-summary');
+    if (alertEl) {
+      const cBadge = conflicts > 0 ? ` · <span class="badge b-danger">⚠️ ${conflicts} CONFLICT</span>` : '';
+      const pBadge = pending > 0 ? ` · <span class="badge b-wheat">⏳ ${pending} Pending Sync</span>` : '';
+      alertEl.innerHTML += cBadge + pBadge;
+    }
+  };
+})();
+</script>
+
   <script type="module" src="./firebase.js"></script>
 </body>
 </html>
