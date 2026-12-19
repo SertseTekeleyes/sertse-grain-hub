@@ -13,6 +13,7 @@ import {
   doc,
   collection,
   getDocs,
+  deleteDoc,
   onSnapshot,
   writeBatch,
   serverTimestamp
@@ -221,6 +222,18 @@ window.FirebaseSyncBridge = {
       result[col] = snap.docs.map(d => ({ id: d.id, ...stripMeta(d.data()) }));
     }
     return { ok: true, hasAnyDoc, data: result };
+  },
+
+  async deleteDoc(col, docId) {
+    if (!auth.currentUser) {
+      return { ok: false, reason: "not_authenticated" };
+    }
+    if (!HUB_COLLECTIONS.includes(col)) {
+      return { ok: false, reason: "invalid_collection" };
+    }
+    const cleanId = sanitizeId(docId, col);
+    await deleteDoc(doc(db, col, cleanId));
+    return { ok: true };
   },
 
   subscribeAll(onUpdate) {
