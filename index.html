@@ -1026,6 +1026,7 @@
             <label class="pill"><input type="checkbox" id="fb-perm-baltina" /> ባልትና (Baltina)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-brokers" /> ደላላ (Brokers)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-credits" /> ዱቤ (Credits)</label>
+            <label class="pill"><input type="checkbox" id="fb-perm-edit" /> ማረም / Edit (ኤዲት ፍቃድ)</label>
             <label class="pill"><input type="checkbox" id="fb-perm-delete" /> መሰረዝ (Delete)</label>
           </div>
           <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
@@ -1225,6 +1226,38 @@
     let isOwnerLoggedIn = false;
     let currentAccountRole = 'guest'; // 'guest' | 'assistant' | 'owner'
     let currentAccountEmail = '';
+    let currentAssistantId = null;
+    let editingAssistantId = null;
+
+    function defaultAssistantPerms() {
+      return { sales: true, purchases: false, baltina: false, brokers: false, credits: false, edit: false, delete: false };
+    }
+
+    function getActiveAssistantRecord() {
+      if (currentAccountRole !== 'assistant') return null;
+      const list = Array.isArray(state.assistants) ? state.assistants : [];
+      if (currentAssistantId) {
+        const byId = list.find(a => a.id === currentAssistantId);
+        if (byId) return byId;
+      }
+      if (currentAccountEmail) {
+        const byEmail = list.find(a => String(a.email || '').toLowerCase() === String(currentAccountEmail).toLowerCase());
+        if (byEmail) return byEmail;
+      }
+      return null;
+    }
+
+    function hasAssistantPerm(key) {
+      if (isOwnerLoggedIn || currentAccountRole === 'owner') return true;
+      if (currentAccountRole !== 'assistant') return false;
+      const rec = getActiveAssistantRecord();
+      if (!rec || !rec.permissions) return false;
+      return Boolean(rec.permissions[key]);
+    }
+
+    function canAssistantEdit() {
+      return isOwnerLoggedIn || (currentAccountRole === 'assistant' && hasAssistantPerm('edit'));
+    }
 
     // Firebase Auth hook for future Firebase integration
     const AuthAdapter = {
@@ -1234,8 +1267,21 @@
         }
         const ownerPin = String(state.ownerPin || '1234');
         const assistantPin = String(state.assistantPin || '0000');
-        if (role === 'owner' && secret === ownerPin) return { ok: true, role: 'owner', email: email || 'owner@sertse.local' };
-        if (role === 'assistant' && secret === assistantPin) return { ok: true, role: 'assistant', email: email || 'assistant@sertse.local' };
+        if (role === 'owner' && secret === ownerPin) return { ok: true, role: 'owner', email: email || 'sertsetekeleyes@gmail.com' };
+        if (role === 'assistant') {
+          const list = Array.isArray(state.assistants) ? state.assistants : [];
+          const cleanEmail = String(email || '').trim().toLowerCase();
+          const matched = list.find(a =>
+            (!cleanEmail || String(a.email || '').trim().toLowerCase() === cleanEmail) &&
+            String(a.password || '') === String(secret || '')
+          );
+          if (matched) {
+            return { ok: true, role: 'assistant', email: matched.email, assistantId: matched.id, permissions: { ...defaultAssistantPerms(), ...(matched.permissions || {}) } };
+          }
+          if (secret === assistantPin) {
+            return { ok: true, role: 'assistant', email: email || 'assistant@sertse.local', assistantId: null, permissions: defaultAssistantPerms() };
+          }
+        }
         return { ok: false, error: 'የተሳሳተ አካውንት ወይም PIN ነው' };
       }
     };
@@ -1329,11 +1375,11 @@
        STATE & PERSISTENCE
        ======================================================================== */
     function defaultState() {
-      const d0 = offsetDateISO(0), d1 = offsetDateISO(1), d2 = offsetDateISO(2), d5 = offsetDateISO(5), d10 = offsetDateISO(10), d20 = offsetDateISO(20);
       return {
         ownerPin: '1234',
         assistantPin: '0000',
         assistantPrefs: { name: 'ረዳት', defaultUnit: 'quintal' },
+        assistants: [],
         firebaseProjectId: '',
         syncEndpoint: '/api/grain-state',
         banks: [...DEFAULT_ETH_BANKS],
@@ -1343,37 +1389,15 @@
           { id: 'maize', nameAm: 'በቆሎ', nameEn: 'Maize' },
           { id: 'pulses', nameAm: 'ጥራጥሬ', nameEn: 'Pulses' }
         ],
-        grains: [
-          { id: 'g-teff-w', name: 'ነጭ ጤፍ', origin: 'ጎጃም', categoryId: 'teff', stockKg: 1400, stockAdjustmentKg: 1400, minStockKg: 400, buyPriceQ: 7200, sellPriceQ: 8100, addedDate: d10 },
-          { id: 'g-teff-r', name: 'ቀይ ጤፍ', origin: 'ባሌ', categoryId: 'teff', stockKg: 800, stockAdjustmentKg: 2200, minStockKg: 300, buyPriceQ: 6400, sellPriceQ: 7250, addedDate: d10 },
-          { id: 'g-wheat', name: 'ስንዴ', origin: 'አርሲ', categoryId: 'wheat', stockKg: 900, stockAdjustmentKg: 2600, minStockKg: 400, buyPriceQ: 4500, sellPriceQ: 5100, addedDate: d10 },
-          { id: 'g-pea', name: 'አተር', origin: 'ደብረ ብርሃን', categoryId: 'pulses', stockKg: 1200, stockAdjustmentKg: 1200, minStockKg: 300, buyPriceQ: 5500, sellPriceQ: 6200, addedDate: d10 }
-        ],
-        baltinaBatches: [
-          { id: 'BB-001', date: d2, rawGrainId: 'g-pea', rawGrainName: 'አተር', rawKg: 500, outputName: 'የአተር ሽሮ', outputKg: 440, outputPriceQ: 9500, huskRevenue: 1200, expenses: { wood: 800, elec: 450, labor: 1500, transport: 600 } }
-        ],
+        grains: [],
+        baltinaBatches: [],
         returns: [],
-        sales: [
-          { id: 'S-001', date: d0, customer: 'ተራ ደንበኛ', phone: '', grainId: 'g-teff-w', grainName: 'ነጭ ጤፍ', qtyKg: 300, unitPriceQ: 8100, costPriceQ: 7200, total: 24300, paid: 24300, payType: 'cash', realizedPL: 2700 },
-          { id: 'S-002', date: d1, customer: 'አበበ ቢቂላ', phone: '0911223344', grainId: 'g-teff-r', grainName: 'ቀይ ጤፍ', qtyKg: 200, unitPriceQ: 7250, costPriceQ: 6400, total: 14500, paid: 5000, payType: 'partial', realizedPL: 1700 },
-          { id: 'S-003', date: d20, customer: 'መቅደስ ንግድ', phone: '0911998877', grainId: 'g-wheat', grainName: 'ስንዴ', qtyKg: 400, unitPriceQ: 5100, costPriceQ: 4500, total: 20400, paid: 20400, payType: 'cash', realizedPL: 2400 }
-        ],
-        purchases: [
-          { id: 'P-001', date: d2, supplier: 'ጎጃም አቅራቢ', phone: '0921112233', origin: 'ጎጃም', grainId: 'g-teff-w', grainName: 'ነጭ ጤፍ', qtyQ: 10, qtyKg: 1000, buyPriceQ: 7200, total: 72000, paid: 72000, payType: 'cash' },
-          { id: 'P-002', date: d20, supplier: 'አርሲ አቅራቢ', phone: '0923334455', origin: 'አርሲ', grainId: 'g-wheat', grainName: 'ስንዴ', qtyQ: 6, qtyKg: 600, buyPriceQ: 4500, total: 27000, paid: 12000, payType: 'partial' }
-        ],
-        customerCredits: [{ id: 'CC-1', name: 'አበበ ቢቂላ', phone: '0911223344', paid: 0, items: [{ ref: 'S-002', date: d1, grainName: 'ቀይ ጤፍ', qtyKg: 200, amount: 9500 }] }],
-        supplierCredits: [{ id: 'SC-1', name: 'አርሲ አቅራቢ', phone: '0923334455', paid: 0, items: [{ ref: 'P-002', date: d20, grainName: 'ስንዴ', qtyKg: 600, amount: 15000 }] }],
-        brokers: [
-          {
-            id: 'br-selam', name: 'ሰላም ደላላ', phone: '0911556677', isInactive: false, activeCycleNo: 2, viewingCycleNo: 2,
-            lots: [{ id: 'lot-1', date: d1, grainId: 'g-teff-w', grainName: 'ነጭ ጤፍ', qtyKg: 1000, costPriceQ: 7200, splits: [{ id: 'sp-1', qtyKg: 500, priceQ: 8100 }] }],
-            deposits: [{ id: 'dep-1', date: d1, bank: 'CBE (የኢትዮጵያ ንግድ ባንክ)', ref: 'FT-10023', amount: 30000 }],
-            cycles: [],
-            archivedCycles: [{ cycleNo: 1, closedDate: d5, lots: [{ id: 'lot-0', date: d10, grainId: 'g-wheat', grainName: 'ስንዴ', qtyKg: 1000, costPriceQ: 4500, splits: [{ id: 'sp-0', qtyKg: 1000, priceQ: 5100 }] }], deposits: [{ id: 'dep-0', date: d10, bank: 'CBE (የኢትዮጵያ ንግድ ባንክ)', ref: 'FT-09911', amount: 51000 }] }]
-          }
-        ],
-        logs: [{ ts: offsetTs(0, '09:30:00'), type: 'init', message: 'Sertse Grain Trading Hub initialized' }],
+        sales: [],
+        purchases: [],
+        customerCredits: [],
+        supplierCredits: [],
+        brokers: [],
+        logs: [],
         lastBackupAt: null
       };
     }
@@ -1390,7 +1414,8 @@
           banks: Array.isArray(parsed.banks) && parsed.banks.length ? parsed.banks : base.banks,
           baltinaBatches: Array.isArray(parsed.baltinaBatches) ? parsed.baltinaBatches : base.baltinaBatches,
           returns: Array.isArray(parsed.returns) ? parsed.returns : base.returns,
-          assistantPrefs: { ...base.assistantPrefs, ...(parsed.assistantPrefs || {}) }
+          assistantPrefs: { ...base.assistantPrefs, ...(parsed.assistantPrefs || {}) },
+          assistants: Array.isArray(parsed.assistants) ? parsed.assistants : []
         };
       } catch { return defaultState(); }
     }
@@ -1414,8 +1439,11 @@
       if (logsNav) logsNav.style.display = isOwnerLoggedIn ? '' : 'none';
       if (currentView === 'logs' && !isOwnerLoggedIn) switchView('dashboard');
       if (pill) {
+        const asstRec = getActiveAssistantRecord();
+        const asstName = asstRec?.name || state.assistantPrefs?.name || 'ረዳት';
+        const asstCanEdit = canAssistantEdit();
         pill.textContent = currentAccountRole === 'owner' ? `🔓 ኦነር (${currentAccountEmail || 'Owner'}) — ኤዲት ክፍት`
-          : currentAccountRole === 'assistant' ? `👤 አሲስታንት (${state.assistantPrefs?.name || 'ረዳት'}) — ኤዲት ተቆልፏል`
+          : currentAccountRole === 'assistant' ? `👤 አሲስታንት (${asstName}) — ${asstCanEdit ? 'ኤዲት ተፈቅዷል' : 'ኤዲት ተቆልፏል'}`
           : '🔒 Guest';
         pill.className = `pill ${currentAccountRole === 'owner' ? 'ok' : ''}`;
       }
@@ -1459,6 +1487,7 @@
       if (!res || !res.ok) { toast(res?.error || 'የተሳሳተ PIN ነው'); return; }
       currentAccountRole = res.role;
       currentAccountEmail = res.email || email;
+      currentAssistantId = res.assistantId || null;
       isOwnerLoggedIn = currentAccountRole === 'owner';
       if (currentAccountRole === 'assistant') {
         const saleUnit = document.getElementById('sale-unit');
@@ -1505,6 +1534,7 @@
       }
       currentAccountRole = res.role;
       currentAccountEmail = res.email || email;
+      currentAssistantId = res.assistantId || null;
       isOwnerLoggedIn = currentAccountRole === 'owner';
       if (currentAccountRole === 'assistant') {
         const saleUnit = document.getElementById('sale-unit');
@@ -1533,10 +1563,14 @@
     }
 
     function renderOwnerActions(editCall, deleteCall) {
-      if (!isOwnerLoggedIn) {
-        return `<button type="button" class="btn btn-sm" onclick="switchView('settings');toast('በቅንብሮች በኦነር አካውንት ይግቡ');">🔒 ኦነር</button>`;
+      const canEdit = canAssistantEdit();
+      const canDel = isOwnerLoggedIn || (currentAccountRole === 'assistant' && hasAssistantPerm('delete'));
+      if (!canEdit && !canDel) {
+        return `<button type="button" class="btn btn-sm" onclick="switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');">🔒 ፍቃድ የለም</button>`;
       }
-      return `<button type="button" class="btn btn-sm btn-soft" onclick="${editCall}">✏️</button> <button type="button" class="btn btn-sm btn-danger" onclick="${deleteCall}">🗑️</button>`;
+      const editBtn = canEdit ? `<button type="button" class="btn btn-sm btn-soft" onclick="${editCall}">✏️</button>` : '';
+      const delBtn = canDel ? `<button type="button" class="btn btn-sm btn-danger" onclick="${deleteCall}">🗑️</button>` : '';
+      return `${editBtn} ${delBtn}`.trim();
     }
 
     async function syncWithBackend() {
@@ -1812,7 +1846,7 @@
       reconcileAllGrainStocks(); addLog('return', `${kind}: ${fmtQ(qtyKg)} ${g.name}`); saveState(); renderAll(); toast('ተመላሽ ተመዝግቧል');
     }
     function deleteReturn(id) {
-      if (!isOwnerLoggedIn) { switchView('settings'); toast('በቅንብሮች በኦነር አካውንት ይግቡ'); return; }
+      if (!canAssistantEdit() && !(currentAccountRole === 'assistant' && hasAssistantPerm('delete'))) { switchView('settings'); toast('በፐርሚሽን ኤዲት/መሰረዝ ፍቃድ አልተሰጠም'); return; }
       state.returns = state.returns.filter(r => r.id !== id); reconcileAllGrainStocks(); saveState(); renderAll();
     }
     function renderReturns() {
@@ -1858,6 +1892,7 @@
       }).join('') || '<tr><td colspan="6" class="card-sub">ምንም የባልትና ባች የለም</td></tr>';
     }
     function openEditBaltinaModal(batchId) {
+      if (!canAssistantEdit()) { toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም'); return; }
       const b = state.baltinaBatches.find(x => x.id === batchId); if (!b) return;
       const e = b.expenses || {};
       openModal(`ባች አርም — ${b.outputName}`, `<div class="form-grid"><div class="field"><label>ቀን</label><div id="eb-date-picker"></div></div><div class="field"><label>የውጤት ስም</label><input id="eb-out-name" value="${esc(b.outputName)}" /></div><div class="field"><label>የገባ (ኩ)</label><input type="number" id="eb-raw-q" step="0.01" value="${(b.rawKg/100).toFixed(2)}" /></div><div class="field"><label>የወጣ (ኩ)</label><input type="number" id="eb-out-q" step="0.01" value="${(b.outputKg/100).toFixed(2)}" /></div><div class="field"><label>ገለባ</label><input type="number" id="eb-husk" step="0.01" value="${b.huskRevenue||0}" /></div><div class="field"><label>እሳት</label><input type="number" id="eb-wood" step="0.01" value="${e.wood||0}" /></div><div class="field"><label>ኤሌክትሪክ</label><input type="number" id="eb-elec" step="0.01" value="${e.elec||0}" /></div><div class="field"><label>ሰራተኛ</label><input type="number" id="eb-labor" step="0.01" value="${e.labor||0}" /></div><div class="field"><label>ትራንስፖርት</label><input type="number" id="eb-transport" step="0.01" value="${e.transport||0}" /></div></div>`, `<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="saveBaltinaEdits('${batchId}')">አስቀምጥ</button>`);
@@ -2153,10 +2188,10 @@
       document.getElementById('sales-history-tbody').innerHTML = state.sales.map(s => `<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(s.grainName)}</td><td>${fmtQ(s.qtyKg)}</td><td>${fmtETB(s.total)}</td><td>${fmtETB(s.realizedPL)}</td><td style="white-space:nowrap;">${renderOwnerActions(`openEditSaleModal('${s.id}')`, `deleteSale('${s.id}')`)}</td></tr>`).join('');
       document.getElementById('purchases-history-tbody').innerHTML = state.purchases.map(p => `<tr><td>${esc(formatEthiopianDate(p.date))}</td><td>${esc(p.supplier)}</td><td>${esc(p.grainName)}</td><td>${esc(p.origin || '--')}</td><td>${fmtQ(p.qtyKg)}</td><td>${fmtETB(p.total)}</td><td style="white-space:nowrap;">${renderOwnerActions(`openEditPurchaseModal('${p.id}')`, `deletePurchase('${p.id}')`)}</td></tr>`).join('');
     }
-    function openEditSaleModal(id) { if (!isOwnerLoggedIn) { switchView('settings'); return; } const s = state.sales.find(x => x.id === id); if (!s) return; openModal(`ሽያጭ አርም — ${s.id}`, `<div class="form-grid"><div class="field"><label>ቀን</label><div id="es-date-picker"></div></div><div class="field"><label>ደንበኛ</label><input id="es-customer" value="${esc(s.customer)}" /></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="es-qty-q" step="0.01" value="${(s.qtyKg/100).toFixed(2)}" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="es-price-q" step="0.01" value="${s.unitPriceQ}" /></div><div class="field"><label>የተከፈለ</label><input type="number" id="es-paid" step="0.01" value="${s.paid}" /></div></div>`, `<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="saveSaleEdits('${id}')">አስቀምጥ</button>`); mountEthDatePicker('es-date-picker', 'es-date', s.date || todayISO()); }
+    function openEditSaleModal(id) { if (!canAssistantEdit()) { switchView('settings'); toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም'); return; } const s = state.sales.find(x => x.id === id); if (!s) return; openModal(`ሽያጭ አርም — ${s.id}`, `<div class="form-grid"><div class="field"><label>ቀን</label><div id="es-date-picker"></div></div><div class="field"><label>ደንበኛ</label><input id="es-customer" value="${esc(s.customer)}" /></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="es-qty-q" step="0.01" value="${(s.qtyKg/100).toFixed(2)}" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="es-price-q" step="0.01" value="${s.unitPriceQ}" /></div><div class="field"><label>የተከፈለ</label><input type="number" id="es-paid" step="0.01" value="${s.paid}" /></div></div>`, `<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="saveSaleEdits('${id}')">አስቀምጥ</button>`); mountEthDatePicker('es-date-picker', 'es-date', s.date || todayISO()); }
     function saveSaleEdits(id) { const s = state.sales.find(x => x.id === id); if (!s) return; s.date = readEthDatePicker('es-date', s.date || todayISO()); s.customer = (document.getElementById('es-customer')?.value || s.customer).trim(); const qtyKg = Math.max(1, Number(document.getElementById('es-qty-q')?.value || 0.01) * 100), priceQ = Math.max(0, Number(document.getElementById('es-price-q')?.value || 0)); s.qtyKg = qtyKg; s.unitPriceQ = priceQ; s.total = (qtyKg / 100) * priceQ; s.paid = Math.min(s.total, Math.max(0, Number(document.getElementById('es-paid')?.value || 0))); s.realizedPL = (qtyKg / 100) * (priceQ - Number(s.costPriceQ || 0)); reconcileAllGrainStocks(); saveState(); closeModal(); renderAll(); }
     function deleteSale(id) { if (!isOwnerLoggedIn) { switchView('settings'); return; } openDeleteConfirmModal({ title: id, subtitle: 'ሽያጭ ሰርዝ', onConfirm: () => { state.sales = state.sales.filter(s => s.id !== id); reconcileAllGrainStocks(); saveState(); renderAll(); } }); }
-    function openEditPurchaseModal(id) { if (!isOwnerLoggedIn) { switchView('settings'); return; } const p = state.purchases.find(x => x.id === id); if (!p) return; openModal(`ግዢ አርም — ${p.id}`, `<div class="form-grid"><div class="field"><label>ቀን</label><div id="ep-date-picker"></div></div><div class="field"><label>አቅራቢ</label><input id="ep-supplier" value="${esc(p.supplier)}" /></div><div class="field"><label>ቦታ</label><input id="ep-origin" value="${esc(p.origin || '')}" /></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="ep-qty-q" step="0.01" value="${(p.qtyKg/100).toFixed(2)}" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="ep-buy-q" step="0.01" value="${p.buyPriceQ}" /></div><div class="field"><label>የተከፈለ</label><input type="number" id="ep-paid" step="0.01" value="${p.paid}" /></div></div>`, `<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="savePurchaseEdits('${id}')">አስቀምጥ</button>`); mountEthDatePicker('ep-date-picker', 'ep-date', p.date || todayISO()); }
+    function openEditPurchaseModal(id) { if (!canAssistantEdit()) { switchView('settings'); toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም'); return; } const p = state.purchases.find(x => x.id === id); if (!p) return; openModal(`ግዢ አርም — ${p.id}`, `<div class="form-grid"><div class="field"><label>ቀን</label><div id="ep-date-picker"></div></div><div class="field"><label>አቅራቢ</label><input id="ep-supplier" value="${esc(p.supplier)}" /></div><div class="field"><label>ቦታ</label><input id="ep-origin" value="${esc(p.origin || '')}" /></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="ep-qty-q" step="0.01" value="${(p.qtyKg/100).toFixed(2)}" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="ep-buy-q" step="0.01" value="${p.buyPriceQ}" /></div><div class="field"><label>የተከፈለ</label><input type="number" id="ep-paid" step="0.01" value="${p.paid}" /></div></div>`, `<button type="button" class="btn" onclick="closeModal()">ሰርዝ</button><button type="button" class="btn btn-primary" onclick="savePurchaseEdits('${id}')">አስቀምጥ</button>`); mountEthDatePicker('ep-date-picker', 'ep-date', p.date || todayISO()); }
     function savePurchaseEdits(id) { const p = state.purchases.find(x => x.id === id); if (!p) return; p.date = readEthDatePicker('ep-date', p.date || todayISO()); p.supplier = (document.getElementById('ep-supplier')?.value || p.supplier).trim(); p.origin = (document.getElementById('ep-origin')?.value || '').trim(); const qtyQ = Math.max(0.01, Number(document.getElementById('ep-qty-q')?.value || 0.01)), buyQ = Math.max(0, Number(document.getElementById('ep-buy-q')?.value || 0)); p.qtyQ = qtyQ; p.qtyKg = qtyQ * 100; p.buyPriceQ = buyQ; p.total = qtyQ * buyQ; p.paid = Math.min(p.total, Math.max(0, Number(document.getElementById('ep-paid')?.value || 0))); reconcileAllGrainStocks(); saveState(); closeModal(); renderAll(); }
     function deletePurchase(id) { if (!isOwnerLoggedIn) { switchView('settings'); return; } openDeleteConfirmModal({ title: id, subtitle: 'ግዢ ሰርዝ', onConfirm: () => { state.purchases = state.purchases.filter(p => p.id !== id); reconcileAllGrainStocks(); saveState(); renderAll(); } }); }
 
@@ -2201,6 +2236,7 @@
       if (!res || !res.ok) { toast(res?.error || 'የተሳሳተ PIN ነው'); return; }
       currentAccountRole = res.role;
       currentAccountEmail = res.email || email;
+      currentAssistantId = res.assistantId || null;
       isOwnerLoggedIn = currentAccountRole === 'owner';
       closeModal(); updateRoleUI(); renderAll();
       toast(isOwnerLoggedIn ? 'በኦነር አካውንት ገብተዋል' : 'በአሲስታንት አካውንት ገብተዋል');
@@ -2245,9 +2281,96 @@
     function openModal(title, body, foot) { document.getElementById('modal-title').textContent = title; document.getElementById('modal-body').innerHTML = body; document.getElementById('modal-foot').innerHTML = foot; document.getElementById('modal-backdrop').classList.add('open'); }
     function closeModal() { document.getElementById('modal-backdrop').classList.remove('open'); }
 
+
+    function resetAssistantForm() {
+      editingAssistantId = null;
+      const form = document.getElementById('firebase-assistant-form');
+      if (form) form.reset();
+      const salesCb = document.getElementById('fb-perm-sales');
+      if (salesCb) salesCb.checked = true;
+      const editCb = document.getElementById('fb-perm-edit');
+      if (editCb) editCb.checked = false;
+    }
+
+    function saveFirebaseAssistant(e) {
+      e.preventDefault();
+      if (!isOwnerLoggedIn) { toast('መጀመሪያ በኦነር አካውንት ይግቡ'); return; }
+      const name = (document.getElementById('fb-asst-name')?.value || '').trim();
+      const email = (document.getElementById('fb-asst-email')?.value || '').trim();
+      const oldPass = (document.getElementById('fb-asst-old-pass')?.value || '').trim();
+      const newPass = (document.getElementById('fb-asst-new-pass')?.value || '').trim();
+      if (!name || !email || newPass.length < 6) { toast('ስም፣ ኢሜይል እና ቢያንስ 6 ፊደል ፓስወርድ ያስገቡ'); return; }
+      state.assistants = Array.isArray(state.assistants) ? state.assistants : [];
+      const perms = {
+        sales: Boolean(document.getElementById('fb-perm-sales')?.checked),
+        purchases: Boolean(document.getElementById('fb-perm-purchases')?.checked),
+        baltina: Boolean(document.getElementById('fb-perm-baltina')?.checked),
+        brokers: Boolean(document.getElementById('fb-perm-brokers')?.checked),
+        credits: Boolean(document.getElementById('fb-perm-credits')?.checked),
+        edit: Boolean(document.getElementById('fb-perm-edit')?.checked),
+        delete: Boolean(document.getElementById('fb-perm-delete')?.checked)
+      };
+      if (editingAssistantId) {
+        const idx = state.assistants.findIndex(a => a.id === editingAssistantId);
+        if (idx >= 0) {
+          const existing = state.assistants[idx];
+          if (existing.password && oldPass && oldPass !== existing.password) {
+            toast('የነበረው ፓስወርድ ትክክል አይደለም');
+            return;
+          }
+          state.assistants[idx] = { ...existing, name, email, password: newPass, permissions: perms };
+          addLog('assistant', `Updated assistant ${name} (edit=${perms.edit})`);
+        }
+      } else {
+        state.assistants.push({ id: 'asst-' + Date.now().toString().slice(-5), name, email, password: newPass, permissions: perms });
+        addLog('assistant', `Added assistant ${name} (edit=${perms.edit})`);
+      }
+      saveState();
+      resetAssistantForm();
+      renderFirebaseAssistantsTable();
+      toast('የአሲስታንት መረጃ እና ፐርሚሽን ተቀምጧል');
+    }
+
+    function editFirebaseAssistant(id) {
+      const rec = (state.assistants || []).find(a => a.id === id);
+      if (!rec) return;
+      editingAssistantId = rec.id;
+      document.getElementById('fb-asst-name').value = rec.name || '';
+      document.getElementById('fb-asst-email').value = rec.email || '';
+      document.getElementById('fb-asst-old-pass').value = '';
+      document.getElementById('fb-asst-new-pass').value = rec.password || '';
+      const p = rec.permissions || {};
+      document.getElementById('fb-perm-sales').checked = Boolean(p.sales);
+      document.getElementById('fb-perm-purchases').checked = Boolean(p.purchases);
+      document.getElementById('fb-perm-baltina').checked = Boolean(p.baltina);
+      document.getElementById('fb-perm-brokers').checked = Boolean(p.brokers);
+      document.getElementById('fb-perm-credits').checked = Boolean(p.credits);
+      document.getElementById('fb-perm-edit').checked = Boolean(p.edit);
+      document.getElementById('fb-perm-delete').checked = Boolean(p.delete);
+    }
+
+    function deleteFirebaseAssistant(id) {
+      if (!isOwnerLoggedIn) return;
+      state.assistants = (state.assistants || []).filter(a => a.id !== id);
+      saveState();
+      renderFirebaseAssistantsTable();
+      toast('አሲስታንት ተሰርዟል');
+    }
+
+    function renderFirebaseAssistantsTable() {
+      const tb = document.getElementById('fb-assistants-tbody');
+      if (!tb) return;
+      const list = state.assistants || [];
+      tb.innerHTML = list.map(a => {
+        const p = a.permissions || {};
+        const badges = Object.entries(p).filter(([, v]) => v).map(([k]) => `<span class="badge ${k === 'edit' ? 'b-wheat' : 'b-ok'}">${esc(k)}</span>`).join(' ') || '<span class="card-sub">ምንም</span>';
+        return `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.email)}</td><td>${badges}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" onclick="editFirebaseAssistant('${a.id}')">✏️</button> <button type="button" class="btn btn-sm btn-danger" onclick="deleteFirebaseAssistant('${a.id}')">🗑️</button></td></tr>`;
+      }).join('') || '<tr><td colspan="4" class="card-sub">ምንም አሲስታንት አልተመዘገበም</td></tr>';
+    }
+
     function renderAll() {
       reconcileAllGrainStocks(); renderFormSelects(); onSaleGrainChange(); onPurGrainChange(); updateBaltinaPreview(); updateRoleUI();
-      renderDashboard(); renderHistories(); renderReturns(); renderBaltina(); renderInventory(); renderCreditsHub(); renderBrokers(); renderLogs();
+      renderDashboard(); renderHistories(); renderReturns(); renderBaltina(); renderInventory(); renderCreditsHub(); renderBrokers(); renderFirebaseAssistantsTable(); renderLogs();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
