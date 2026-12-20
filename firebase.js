@@ -1,4 +1,4 @@
-// App version: 2026.12.20.3
+// App version: 2026.12.20.1
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -101,27 +101,36 @@ window.FirebaseSyncBridge = {
     const batch = writeBatch(db);
     const opType = op?.type || "state_snapshot";
 
-    // Proper delete_doc handler so deletions sync across all devices
     if (opType === "delete_doc" && op.col && op.docId) {
-      const colName = String(op.col);
-      if (!HUB_COLLECTIONS.includes(colName)) {
-        return { ok: false, reason: "invalid_collection" };
-      }
-      const docId = sanitizeId(op.docId, colName);
-      const txId = sanitizeId(op.txId, `del_${colName}_${docId}`);
-
-      batch.delete(doc(db, colName, docId));
+      const docRef = doc(db, op.col, sanitizeId(op.docId, op.col));
+      batch.delete(docRef);
       batch.set(
-        doc(db, "sync_ops", txId),
+        doc(db, "sync_ops", sanitizeId(op.txId, "del")),
         {
-          txId,
+          txId: sanitizeId(op.txId, "del"),
           type: "delete_doc",
-          col: colName,
-          docId,
+          col: op.col,
+          docId: op.docId,
           clientTimestamp: op.clientTimestamp || new Date().toISOString(),
-          deviceId: op.deviceId || "",
           actor,
           syncedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+      await batch.commit();
+      return { ok: true };
+    }
+
+    if (opType === "upsert_doc" && op.col && op.doc) {
+      const docId = sanitizeId(op.doc.id || op.docId, op.col);
+      batch.set(
+        doc(db, op.col, docId),
+        {
+          ...stripMeta(op.doc),
+          id: op.doc.id || docId,
+          ownerEmail: OWNER_EMAIL,
+          actor,
+          updatedAt: serverTimestamp()
         },
         { merge: true }
       );
@@ -191,11 +200,12 @@ window.FirebaseSyncBridge = {
           }
         }
       }
+      await batch.commit();
+      return { ok: true };
     } else {
       const payload = op?.payload || (typeof window.state !== "undefined" ? window.state : null);
       if (!payload) return { ok: false, reason: "empty_payload" };
 
-      const deletedIds = payload.deletedIds || {};
       const batches = [writeBatch(db)];
       let countInCurrent = 0;
       const addOp = (ref, data) => {
@@ -209,10 +219,8 @@ window.FirebaseSyncBridge = {
 
       for (const col of HUB_COLLECTIONS) {
         const rows = Array.isArray(payload[col]) ? payload[col] : [];
-        const tombstones = deletedIds[col] || {};
         for (const item of rows) {
           const docId = sanitizeId(item?.id || item?.txId, col);
-          if (tombstones[docId]) continue; // Never resurrect deleted docs
           addOp(doc(db, col, docId), {
             ...stripMeta(item),
             id: item?.id || docId,
@@ -236,9 +244,6 @@ window.FirebaseSyncBridge = {
       }
       return { ok: true };
     }
-
-    await batch.commit();
-    return { ok: true };
   },
 
   async pullSnapshot() {

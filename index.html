@@ -531,12 +531,7 @@
     function defaultState(){return{ownerPin:'1234',assistantPin:'0000',assistantPrefs:{name:'ረዳት',defaultUnit:'quintal'},assistants:[],firebaseProjectId:'',syncEndpoint:'/api/grain-state',pendingSync:null,banks:[...DEFAULT_ETH_BANKS],categories:[{id:'teff',nameAm:'ጤፍ',nameEn:'Teff'},{id:'wheat',nameAm:'ስንዴ',nameEn:'Wheat'},{id:'maize',nameAm:'በቆሎ',nameEn:'Maize'},{id:'pulses',nameAm:'ጥራጥሬ',nameEn:'Pulses'}],grains:[],baltinaBatches:[],returns:[],sales:[],purchases:[],customerCredits:[],supplierCredits:[],brokers:[],logs:[],lastBackupAt:null};}
     function loadState(){try{const raw=localStorage.getItem(STORAGE_KEY);const base=defaultState();if(!raw)return base;const parsed=JSON.parse(raw);return{...base,...parsed,banks:Array.isArray(parsed.banks)&&parsed.banks.length?parsed.banks:base.banks,baltinaBatches:Array.isArray(parsed.baltinaBatches)?parsed.baltinaBatches:[],returns:Array.isArray(parsed.returns)?parsed.returns:[],assistantPrefs:{...base.assistantPrefs,...(parsed.assistantPrefs||{})},assistants:Array.isArray(parsed.assistants)?parsed.assistants:[]};}catch{return defaultState();}}
     let state=loadState();
-    function saveState(){
-  try{
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
-    if(typeof window.__autoSyncOnSave==='function') window.__autoSyncOnSave();
-  }catch{}
-}
+    function saveState(){try{if(typeof navigator!=='undefined'&&!navigator.onLine)state.pendingSync={queuedAt:new Date().toISOString(),reason:'offline_change'};localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch{}}
     function addLog(type,message){state.logs.unshift({ts:new Date().toISOString(),type,message});if(state.logs.length>250)state.logs.length=250;}
 
     function defaultAssistantPerms(){return{sales:true,purchases:false,returns:false,baltina:false,inventory:false,credits:false,brokers:false,logs:false,settings:false,edit:false,delete:false};}
@@ -1579,7 +1574,7 @@ function printSmartReport(){
       if (Array.isArray(data[col])) mergeCollection(col, data[col]);
     }
     reconcileAllGrainStocks();
-    window.__runWithoutAutoSync(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     renderAll();
   };
 
@@ -1587,7 +1582,7 @@ function printSmartReport(){
     if (!COLS.includes(col)) return;
     mergeCollection(col, rows);
     reconcileAllGrainStocks();
-    window.__runWithoutAutoSync(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     renderAll();
   };
 
@@ -1598,7 +1593,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.20.3"></script>
+  <script type="module" src="./firebase.js?v=2026.12.19.2"></script>
 
 <script>
 (function(){
@@ -1821,7 +1816,7 @@ function printSmartReport(){
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.20.3';
+  const APP_VERSION = '2026.12.19.2';
   window.SERTSE_APP_VERSION = APP_VERSION;
 
   if ('serviceWorker' in navigator) {
@@ -1861,6 +1856,107 @@ function printSmartReport(){
 
 
 <script>
+// Drop-in Delete Sync Patch for index.html (v2026.12.19.2)
+// Include this right before 
+<script>
+// === BROKER SAVE, EDIT, REFRESH & MATH FIX PATCH (v2026.12.20.1) ===
+(function () {
+  const SELECTED_BROKER_KEY = 'sertse_selected_broker_id';
+  if (localStorage.getItem(SELECTED_BROKER_KEY)) {
+    window.selectedBrokerId = localStorage.getItem(SELECTED_BROKER_KEY);
+  }
+
+  window.computeBrokerMetrics = function (br) {
+    const lots = Array.isArray(br?.lots) ? br.lots : [];
+    const deposits = Array.isArray(br?.deposits) ? br.deposits : [];
+    const dispatchedKg = lots.reduce((s, l) => s + Number(l.qtyKg || 0), 0);
+    const remainingKg = lots.reduce((s, l) => s + getBrokerLotRemKg(l), 0);
+    const rawDepositsTotal = deposits.filter(d => !d.isProfitSettlement).reduce((s, d) => s + Number(d.amount || 0), 0);
+    const profitSettledTotal = deposits.filter(d => d.isProfitSettlement).reduce((s, d) => s + Number(d.amount || 0), 0);
+    const depositsTotal = Math.max(0, rawDepositsTotal - profitSettledTotal);
+    const settledValue = lots.reduce((sum, l) => {
+      return sum + (l.splits || []).reduce((ss, sp) => ss + (Number(sp.qtyKg || 0) / 100) * Number(sp.priceQ || 0), 0);
+    }, 0);
+    const totalPL = lots.reduce((sum, l) => {
+      return sum + (l.splits || []).reduce((ss, sp) => ss + getBrokerSplitPL(l, sp), 0);
+    }, 0);
+    const netBalance = settledValue - depositsTotal;
+    return {
+      dispatchedKg, remainingKg, depositsTotal, settledValue, totalPL,
+      netBalance, balanceDue: Math.max(0, netBalance), creditToBroker: Math.max(0, -netBalance)
+    };
+  };
+
+  window.queueUpsertDoc = function (col, docObj) {
+    if (!col || !docObj || !docObj.id) return;
+    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+    const txId = `up-${col}-${docObj.id}-${Date.now()}`;
+    state.syncQueue.push({
+      type: 'upsert_doc',
+      col,
+      docId: String(docObj.id),
+      doc: JSON.parse(JSON.stringify(docObj)),
+      txId,
+      clientTimestamp: new Date().toISOString(),
+      attempts: 0
+    });
+    state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
+    saveState();
+    if (navigator.onLine && typeof window.syncWithBackend === 'function') {
+      window.syncWithBackend();
+    }
+  };
+
+  const _origSelectBrokerTab = window.selectBrokerTab;
+  window.selectBrokerTab = function (id) {
+    localStorage.setItem(SELECTED_BROKER_KEY, id || '');
+    if (typeof _origSelectBrokerTab === 'function') _origSelectBrokerTab(id);
+  };
+
+  function syncBrokerById(brId) {
+    const br = (state.brokers || []).find(b => b.id === brId);
+    if (br) window.queueUpsertDoc('brokers', br);
+  }
+
+  const _origSaveNewBroker = window.saveNewBroker;
+  window.saveNewBroker = function () {
+    if (typeof _origSaveNewBroker === 'function') _origSaveNewBroker();
+    if (selectedBrokerId) syncBrokerById(selectedBrokerId);
+  };
+
+  ['saveBrokerEdits', 'saveBrokerLot', 'saveBrokerSplit', 'saveBrokerLotEdits',
+   'saveBrokerDeposit', 'saveBrokerDepositEdits', 'applySettleBrokerProfit',
+   'archiveBrokerCycle', 'revertBrokerArchivedCycle', 'activateBroker'].forEach(fnName => {
+    const orig = window[fnName];
+    if (typeof orig === 'function') {
+      window[fnName] = function (brId, ...rest) {
+        const res = orig.call(this, brId, ...rest);
+        syncBrokerById(brId);
+        return res;
+      };
+    }
+  });
+
+  const _origDeleteBroker = window.deleteBroker;
+  if (typeof _origDeleteBroker === 'function') {
+    window.deleteBroker = function (brId) {
+      const origOpen = window.openDeleteConfirmModal;
+      window.openDeleteConfirmModal = function (opts) {
+        const origConfirm = opts.onConfirm;
+        opts.onConfirm = function () {
+          if (typeof origConfirm === 'function') origConfirm();
+          syncBrokerById(brId);
+        };
+        return origOpen.call(this, opts);
+      };
+      try { return _origDeleteBroker.call(this, brId); }
+      finally { window.openDeleteConfirmModal = origOpen; }
+    };
+  }
+})();
+</script>
+
+</body> (after ./firebase.js?v=2026.12.19.2)
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
@@ -1938,7 +2034,7 @@ function printSmartReport(){
       if (Array.isArray(data[col])) mergeCollectionFixed(col, data[col]);
     }
     if (typeof reconcileAllGrainStocks === 'function') reconcileAllGrainStocks();
-    window.__runWithoutAutoSync(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     if (typeof renderAll === 'function') renderAll();
   };
 
@@ -1946,7 +2042,7 @@ function printSmartReport(){
     if (!COLS.includes(col)) return;
     mergeCollectionFixed(col, rows);
     if (typeof reconcileAllGrainStocks === 'function') reconcileAllGrainStocks();
-    window.__runWithoutAutoSync(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     if (typeof renderAll === 'function') renderAll();
   };
 
@@ -1978,6 +2074,7 @@ function printSmartReport(){
   wrapConfirmDelete('deleteBaltinaBatch', 'baltinaBatches', (id) => id);
   wrapConfirmDelete('deleteInventoryGrain', 'grains', (id) => id);
   wrapConfirmDelete('permanentlyDeleteBroker', 'brokers', (id) => id);
+  wrapConfirmDelete('deleteCreditAccount', null, (kind, id) => id);
 
   // Special wrapper for deleteCreditAccount (collection depends on kind)
   const _origDelCredit = window.deleteCreditAccount;
