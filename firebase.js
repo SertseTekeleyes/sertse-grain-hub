@@ -1,8 +1,9 @@
-// App version: 2026.12.20.13
+// App version: 2026.12.20.15-verified
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -88,6 +89,10 @@ window.FirebaseAuthBridge = {
   },
   async signOut() {
     await signOut(auth);
+  },
+  async sendPasswordReset(email) {
+    await sendPasswordResetEmail(auth, email);
+    return { ok: true };
   }
 };
 
