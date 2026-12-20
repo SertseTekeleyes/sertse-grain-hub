@@ -1,6 +1,6 @@
-# Sertse Grain Trading Hub — History Preview Fix, No Permanent Delete & Clean Cycle View (v2026.12.20.19-verified)
+# Sertse Grain Trading Hub — Clean Audited Release (v2026.12.20.20-verified)
 
-## What changed
-- Removed the **ሙሉ ሰርዝ** button from broker cards to protect inventory ledger integrity.
-- Removed top cycle-switcher tabs (`cycleTabsHtml`) so archived cycles only stay in the bottom **የተወራረደ ታሪክ** table (and only return to active view on LIFO revert).
-- Hardened `previewArchivedBrokerCycle` with safe fallbacks so clicking the preview button on archived cycles opens the print preview modal cleanly.
+## What was fixed
+- Restored the missing `window.previewArchivedBrokerCycle` function so clicking the **`👁️`** preview button on **የተወራረደ ታሪክ** rows opens the full print preview modal properly.
+- Audited all `onclick` handlers and verified zero duplicate function definitions in `index.html`.
+- Kept only the 4 clean production files: `index.html`, `firebase.js`, `firebase.json`, `README.md`.

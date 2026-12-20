@@ -1555,8 +1555,59 @@ function printSmartReport(){
     }
   };
 })();
+
+
+(function () {
+  window.previewArchivedBrokerCycle = function(brId, idx) {
+    const br = (state.brokers || []).find(b => String(b.id) === String(brId));
+    const archList = Array.isArray(br?.archivedCycles) ? br.archivedCycles : [];
+    const c = archList[Number(idx)];
+    if (!br || !c) {
+      if (typeof toast === 'function') toast('የተወራረደው ዙር አልተገኘም');
+      return;
+    }
+    const fmtD = (d) => {
+      try { return typeof formatEthiopianDate === 'function' ? formatEthiopianDate(d || todayISO()) : String(d || ''); }
+      catch { return String(d || ''); }
+    };
+    const fmtM = (n) => {
+      try { return typeof fmtETB === 'function' ? fmtETB(n) : String(n || 0); }
+      catch { return String(n || 0); }
+    };
+    const fmtW = (kg) => {
+      try { return typeof fmtQ === 'function' ? fmtQ(kg) : String(kg || 0); }
+      catch { return String(kg || 0); }
+    };
+    const lotsRows = (c.lots || []).map(l => {
+      const pl = (l.splits || []).reduce((ss, sp) => ss + (typeof getBrokerSplitPL === 'function' ? getBrokerSplitPL(l, sp) : 0), 0);
+      return `<tr><td>${esc(fmtD(l.date))}</td><td><b>${esc(l.grainName || '--')}</b></td><td>${fmtW(l.qtyKg)}</td><td>${fmtM(pl)}</td></tr>`;
+    }).join('');
+    const depRows = (c.deposits || []).map(d => `<tr><td>${esc(fmtD(d.date))}</td><td>${esc(d.bank || 'CBE')}</td><td>${esc(d.ref || '--')}</td><td>${fmtM(d.amount)}</td></tr>`).join('');
+    const carryNote = Number(c.carryoverCredit || 0) > 0.01
+      ? `<div class="receipt-balance-box" style="margin-bottom:8px;">↩️ ${fmtM(c.carryoverCredit)} ወደ ዙር #${Number(c.cycleNo) + 1} ተዘዋውሯል</div>`
+      : '';
+    const hdr = typeof buildPrintBrandHeader === 'function'
+      ? buildPrintBrandHeader(`የተወራረደ ዙር #${c.cycleNo} — ${br.name}`, fmtD(c.closedDate))
+      : `<div style="font-weight:800;margin-bottom:8px;">የተወራረደ ዙር #${c.cycleNo} — ${esc(br.name)}</div>`;
+    const htmlOut = hdr +
+      carryNote +
+      `<div class="print-summary-strip">
+        <span><b>የተጣጣ መጠን:</b> ${fmtW(c.settledKg || 0)}</span>
+        <span><b>ዲፖዚት:</b> ${fmtM(c.depositsTotal || 0)}</span>
+        <span><b>ት/ኪ:</b> ${fmtM(c.totalPL || 0)}</span>
+        <span><b>ቀሪ:</b> ${fmtM(c.balanceDue || 0)}</span>
+      </div>
+      <div class="print-section"><div class="print-sec-title">የእቃ ዝርዝር</div><table class="print-table"><thead><tr><th>ቀን</th><th>እህል</th><th>መጠን</th><th>ት/ኪ</th></tr></thead><tbody>${lotsRows || '<tr><td colspan="4">--</td></tr>'}</tbody></table></div>
+      <div class="print-section"><div class="print-sec-title">ዲፖዚት</div><table class="print-table"><thead><tr><th>ቀን</th><th>ባንክ</th><th>ማጣቀሻ</th><th>መጠን</th></tr></thead><tbody>${depRows || '<tr><td colspan="4">--</td></tr>'}</tbody></table></div>`;
+    if (typeof openPrintPreviewModal === 'function') {
+      openPrintPreviewModal(htmlOut, `የተወራረደ ዙር #${c.cycleNo} ፕሪቪው`, false);
+    } else if (typeof openModal === 'function') {
+      openModal(`የተወራረደ ዙር #${c.cycleNo} ፕሪቪው`, htmlOut, `<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button>`);
+    }
+  };
+})();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.20.19-verified"></script>
+<script type="module" src="./firebase.js?v=2026.12.20.20-verified"></script>
 </body>
 </html>
