@@ -1593,7 +1593,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.19.2"></script>
+  <script type="module" src="./firebase.js?v=2026.12.20.2"></script>
 
 <script>
 (function(){
@@ -1855,108 +1855,117 @@ function printSmartReport(){
 </script>
 
 
+
 <script>
-// Drop-in Delete Sync Patch for index.html (v2026.12.19.2)
-// Include this right before 
-<script>
-// === BROKER SAVE, EDIT, REFRESH & MATH FIX PATCH (v2026.12.20.1) ===
+// === CLEAN DELETE SYNC + BROKER SYNC + MERGE PATCH (v2026.12.20.2) ===
 (function () {
-  const SELECTED_BROKER_KEY = 'sertse_selected_broker_id';
-  if (localStorage.getItem(SELECTED_BROKER_KEY)) {
-    window.selectedBrokerId = localStorage.getItem(SELECTED_BROKER_KEY);
+  const COLS = [
+    'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
+    'customerCredits', 'supplierCredits', 'brokers', 'logs', 'assistants'
+  ];
+
+  function ensureDeletedIds() {
+    if (!state.deletedIds || typeof state.deletedIds !== 'object') {
+      state.deletedIds = {};
+    }
+    for (const c of COLS) {
+      if (!state.deletedIds[c] || typeof state.deletedIds[c] !== 'object') {
+        state.deletedIds[c] = {};
+      }
+    }
+    return state.deletedIds;
   }
 
-  window.computeBrokerMetrics = function (br) {
-    const lots = Array.isArray(br?.lots) ? br.lots : [];
-    const deposits = Array.isArray(br?.deposits) ? br.deposits : [];
-    const dispatchedKg = lots.reduce((s, l) => s + Number(l.qtyKg || 0), 0);
-    const remainingKg = lots.reduce((s, l) => s + getBrokerLotRemKg(l), 0);
-    const rawDepositsTotal = deposits.filter(d => !d.isProfitSettlement).reduce((s, d) => s + Number(d.amount || 0), 0);
-    const profitSettledTotal = deposits.filter(d => d.isProfitSettlement).reduce((s, d) => s + Number(d.amount || 0), 0);
-    const depositsTotal = Math.max(0, rawDepositsTotal - profitSettledTotal);
-    const settledValue = lots.reduce((sum, l) => {
-      return sum + (l.splits || []).reduce((ss, sp) => ss + (Number(sp.qtyKg || 0) / 100) * Number(sp.priceQ || 0), 0);
-    }, 0);
-    const totalPL = lots.reduce((sum, l) => {
-      return sum + (l.splits || []).reduce((ss, sp) => ss + getBrokerSplitPL(l, sp), 0);
-    }, 0);
-    const netBalance = settledValue - depositsTotal;
-    return {
-      dispatchedKg, remainingKg, depositsTotal, settledValue, totalPL,
-      netBalance, balanceDue: Math.max(0, netBalance), creditToBroker: Math.max(0, -netBalance)
-    };
-  };
+  function queueDeleteDoc(col, docId) {
+    if (!col || !docId) return;
+    const idStr = String(docId);
+    const delMap = ensureDeletedIds();
+    delMap[col][idStr] = new Date().toISOString();
 
-  window.queueUpsertDoc = function (col, docObj) {
-    if (!col || !docObj || !docObj.id) return;
     state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
-    const txId = `up-${col}-${docObj.id}-${Date.now()}`;
+    const txId = `del-${col}-${idStr}-${Date.now()}`;
     state.syncQueue.push({
-      type: 'upsert_doc',
+      type: 'delete_doc',
       col,
-      docId: String(docObj.id),
-      doc: JSON.parse(JSON.stringify(docObj)),
+      docId: idStr,
       txId,
       clientTimestamp: new Date().toISOString(),
       attempts: 0
     });
     state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
     saveState();
+
     if (navigator.onLine && typeof window.syncWithBackend === 'function') {
       window.syncWithBackend();
     }
-  };
+  }
+  window.queueDeleteDoc = queueDeleteDoc;
 
-  const _origSelectBrokerTab = window.selectBrokerTab;
-  window.selectBrokerTab = function (id) {
-    localStorage.setItem(SELECTED_BROKER_KEY, id || '');
-    if (typeof _origSelectBrokerTab === 'function') _origSelectBrokerTab(id);
-  };
+  function mergeCollectionFixed(col, remoteRows) {
+    if (!Array.isArray(remoteRows)) return;
+    const delMap = ensureDeletedIds()[col] || {};
+    const pendingIds = new Set(
+      (state.syncQueue || [])
+        .filter(op => op && ((op.type === 'sale_ledger' && col === 'sales' && op.saleId) || (op.type === 'upsert_doc' && op.col === col && op.docId)))
+        .map(op => String(op.saleId || op.docId))
+    );
+    const localPending = (Array.isArray(state[col]) ? state[col] : []).filter(
+      r => r && r.id && !delMap[String(r.id)] && (pendingIds.has(String(r.id)) || r.syncStatus === 'pending')
+    );
 
-  function syncBrokerById(brId) {
-    const br = (state.brokers || []).find(b => b.id === brId);
-    if (br) window.queueUpsertDoc('brokers', br);
+    const map = new Map();
+    for (const r of remoteRows) {
+      if (!r || !r.id) continue;
+      const key = String(r.id);
+      if (delMap[key]) continue;
+      map.set(key, r);
+    }
+    for (const lp of localPending) {
+      const key = String(lp.id);
+      if (!delMap[key]) map.set(key, lp);
+    }
+    state[col] = Array.from(map.values());
   }
 
-  const _origSaveNewBroker = window.saveNewBroker;
-  window.saveNewBroker = function () {
-    if (typeof _origSaveNewBroker === 'function') _origSaveNewBroker();
-    if (selectedBrokerId) syncBrokerById(selectedBrokerId);
+  window.applyFirebaseSnapshot = function (data) {
+    if (!data || typeof data !== 'object') return;
+    for (const col of COLS) {
+      if (Array.isArray(data[col])) mergeCollectionFixed(col, data[col]);
+    }
+    if (typeof reconcileAllGrainStocks === 'function') reconcileAllGrainStocks();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (typeof renderAll === 'function') renderAll();
   };
 
-  ['saveBrokerEdits', 'saveBrokerLot', 'saveBrokerSplit', 'saveBrokerLotEdits',
-   'saveBrokerDeposit', 'saveBrokerDepositEdits', 'applySettleBrokerProfit',
-   'archiveBrokerCycle', 'revertBrokerArchivedCycle', 'activateBroker'].forEach(fnName => {
-    const orig = window[fnName];
-    if (typeof orig === 'function') {
-      window[fnName] = function (brId, ...rest) {
-        const res = orig.call(this, brId, ...rest);
-        syncBrokerById(brId);
-        return res;
-      };
-    }
-  });
+  window.applyFirebaseCollection = function (col, rows) {
+    if (!COLS.includes(col)) return;
+    mergeCollectionFixed(col, rows);
+    if (typeof reconcileAllGrainStocks === 'function') reconcileAllGrainStocks();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (typeof renderAll === 'function') renderAll();
+  };
 
-  const _origDeleteBroker = window.deleteBroker;
-  if (typeof _origDeleteBroker === 'function') {
-    window.deleteBroker = function (brId) {
+  // Fix broker delete so it queues delete_doc to Firestore (not just inactive)
+  const _origPermDelBroker = window.permanentlyDeleteBroker;
+  if (typeof _origPermDelBroker === 'function') {
+    window.permanentlyDeleteBroker = function (brId) {
       const origOpen = window.openDeleteConfirmModal;
       window.openDeleteConfirmModal = function (opts) {
         const origConfirm = opts.onConfirm;
         opts.onConfirm = function () {
           if (typeof origConfirm === 'function') origConfirm();
-          syncBrokerById(brId);
+          queueDeleteDoc('brokers', brId);
         };
         return origOpen.call(this, opts);
       };
-      try { return _origDeleteBroker.call(this, brId); }
+      try { return _origPermDelBroker.call(this, brId); }
       finally { window.openDeleteConfirmModal = origOpen; }
     };
   }
 })();
 </script>
 
-</body> (after ./firebase.js?v=2026.12.19.2)
+</body> (after ./firebase.js?v=2026.12.20.2)
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
