@@ -1,11 +1,10 @@
-# Sertse Grain Trading Hub — Fixed Hosting Package (v2026.12.20.3)
+# Sertse Grain Trading Hub — Direct Online-First Package
 
-Fixes included:
-1. **Removed stray/duplicate JavaScript text** that rendered below `</body>` in `index.html`.
-2. **Unified Firestore Sync (`upsert_doc` + `delete_doc`)**:
-   - Brokers (add, edit, inactive, permanent delete, lots, splits, deposits, profit settlement, cycle archive/revert, notes) now sync to Firestore just like sales & purchases.
-   - Credits, Baltina batches, and Returns edits/additions also queue and sync to Firestore.
-3. **Deploy**:
-   ```bash
-   firebase deploy --only hosting
-   ```
+- `index.html`: Writes sales, purchases, inventory, and deletes **directly to Firebase Firestore** (`writeOnlineFirst`) when online, and displays exact Firebase/Auth error messages instead of hiding failures behind "Saved offline".
+- `firebase.js`: Modular Firebase v10 Auth + Firestore bridge (`./firebase.js?v=2026.12.20.3`).
+- `firebase.json`: Hosting no-cache headers for `index.html` and `firebase.js`.
+
+Deploy:
+```bash
+firebase deploy --only hosting
+```

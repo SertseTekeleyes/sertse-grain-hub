@@ -1,6 +1,5 @@
-// App version: 2026.12.20.2
-// Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
-// Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
+// App version: 2026.12.20.3
+// Direct Online-First Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -35,30 +34,13 @@ const db = getFirestore(app);
 
 const OWNER_EMAIL = "sertsetekeleyes@gmail.com";
 const HUB_COLLECTIONS = [
-  "grains",
-  "purchases",
-  "sales",
-  "baltinaBatches",
-  "returns",
-  "customerCredits",
-  "supplierCredits",
-  "brokers",
-  "logs",
-  "assistants"
+  "grains", "purchases", "sales", "baltinaBatches", "returns",
+  "customerCredits", "supplierCredits", "brokers", "logs", "assistants"
 ];
 
 function sanitizeId(raw, fallbackPrefix = "doc") {
   const clean = String(raw || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
   return clean || `${fallbackPrefix}_${Date.now()}`;
-}
-
-function getActorMeta() {
-  const user = auth.currentUser;
-  return {
-    uid: user ? user.uid : null,
-    email: user ? user.email : (window.currentAccountEmail || ""),
-    role: window.currentAccountRole || "guest"
-  };
 }
 
 function stripMeta(row) {
@@ -70,18 +52,11 @@ function stripMeta(row) {
 window.FirebaseAuthBridge = {
   async signIn(role, email, secret) {
     const cleanEmail = String(email || "").trim() || (role === "owner" ? OWNER_EMAIL : "");
-    if (!cleanEmail) {
-      return { ok: false, error: "ኢሜይል ያስገቡ" };
-    }
+    if (!cleanEmail) return { ok: false, error: "ኢሜይል ያስገቡ" };
     try {
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, secret);
       const isOwner = (cred.user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
-      return {
-        ok: true,
-        role: isOwner ? "owner" : "assistant",
-        email: cred.user.email || cleanEmail,
-        uid: cred.user.uid
-      };
+      return { ok: true, role: isOwner ? "owner" : "assistant", email: cred.user.email || cleanEmail, uid: cred.user.uid };
     } catch (err) {
       return { ok: false, error: err?.message || "Firebase Auth login failed" };
     }
@@ -96,27 +71,12 @@ window.FirebaseSyncBridge = {
     if (!auth.currentUser) {
       return { ok: false, reason: "not_authenticated" };
     }
-
-    const actor = getActorMeta();
+    const actor = { uid: auth.currentUser.uid, email: auth.currentUser.email || "" };
     const batch = writeBatch(db);
     const opType = op?.type || "state_snapshot";
 
     if (opType === "delete_doc" && op.col && op.docId) {
-      const docRef = doc(db, op.col, sanitizeId(op.docId, op.col));
-      batch.delete(docRef);
-      batch.set(
-        doc(db, "sync_ops", sanitizeId(op.txId, "del")),
-        {
-          txId: sanitizeId(op.txId, "del"),
-          type: "delete_doc",
-          col: op.col,
-          docId: op.docId,
-          clientTimestamp: op.clientTimestamp || new Date().toISOString(),
-          actor,
-          syncedAt: serverTimestamp()
-        },
-        { merge: true }
-      );
+      batch.delete(doc(db, op.col, sanitizeId(op.docId, op.col)));
       await batch.commit();
       return { ok: true };
     }
@@ -125,131 +85,28 @@ window.FirebaseSyncBridge = {
       const docId = sanitizeId(op.doc.id || op.docId, op.col);
       batch.set(
         doc(db, op.col, docId),
-        {
-          ...stripMeta(op.doc),
-          id: op.doc.id || docId,
-          ownerEmail: OWNER_EMAIL,
-          actor,
-          updatedAt: serverTimestamp()
-        },
+        { ...stripMeta(op.doc), id: op.doc.id || docId, ownerEmail: OWNER_EMAIL, actor, updatedAt: serverTimestamp() },
         { merge: true }
       );
       await batch.commit();
       return { ok: true };
     }
 
-    if (opType === "sale_ledger" && op.sale) {
-      const sale = op.sale;
-      const saleId = sanitizeId(sale.id || op.saleId, "sale");
-      const txId = sanitizeId(op.txId || sale.txId, saleId);
-
-      batch.set(
-        doc(db, "sales", saleId),
-        {
-          ...stripMeta(sale),
-          id: saleId,
-          txId,
-          syncStatus: sale.syncStatus === "conflict" ? "conflict" : "synced",
-          ownerEmail: OWNER_EMAIL,
-          actor,
-          updatedAt: serverTimestamp()
-        },
-        { merge: true }
-      );
-
-      batch.set(
-        doc(db, "sync_ops", txId),
-        {
-          txId,
-          type: "sale_ledger",
-          saleId,
-          grainId: sale.grainId || "",
-          deltaKg: Number(op.deltaKg || 0),
-          clientTimestamp: op.clientTimestamp || new Date().toISOString(),
-          deviceId: op.deviceId || "",
-          actor,
-          syncedAt: serverTimestamp()
-        },
-        { merge: true }
-      );
-
-      if (sale.grainId && typeof window.state !== "undefined") {
-        const g = (window.state.grains || []).find(x => x.id === sale.grainId);
-        if (g) {
-          batch.set(
-            doc(db, "grains", sanitizeId(g.id, "grain")),
-            {
-              ...stripMeta(g),
-              ownerEmail: OWNER_EMAIL,
-              updatedAt: serverTimestamp()
-            },
-            { merge: true }
-          );
-        }
+    const payload = op?.payload || window.state;
+    if (!payload) return { ok: false, reason: "empty_payload" };
+    for (const col of HUB_COLLECTIONS) {
+      const rows = Array.isArray(payload[col]) ? payload[col] : [];
+      for (const item of rows) {
+        const docId = sanitizeId(item?.id, col);
+        batch.set(doc(db, col, docId), { ...stripMeta(item), id: item?.id || docId, ownerEmail: OWNER_EMAIL, actor, updatedAt: serverTimestamp() }, { merge: true });
       }
-
-      if (typeof window.state !== "undefined" && Array.isArray(window.state.customerCredits)) {
-        for (const acc of window.state.customerCredits) {
-          if ((acc.items || []).some(it => it.ref === saleId)) {
-            const accId = sanitizeId(acc.id, "cc");
-            batch.set(
-              doc(db, "customerCredits", accId),
-              { ...stripMeta(acc), id: accId, ownerEmail: OWNER_EMAIL, actor, updatedAt: serverTimestamp() },
-              { merge: true }
-            );
-          }
-        }
-      }
-      await batch.commit();
-      return { ok: true };
-    } else {
-      const payload = op?.payload || (typeof window.state !== "undefined" ? window.state : null);
-      if (!payload) return { ok: false, reason: "empty_payload" };
-
-      const batches = [writeBatch(db)];
-      let countInCurrent = 0;
-      const addOp = (ref, data) => {
-        if (countInCurrent >= 450) {
-          batches.push(writeBatch(db));
-          countInCurrent = 0;
-        }
-        batches[batches.length - 1].set(ref, data, { merge: true });
-        countInCurrent++;
-      };
-
-      for (const col of HUB_COLLECTIONS) {
-        const rows = Array.isArray(payload[col]) ? payload[col] : [];
-        for (const item of rows) {
-          const docId = sanitizeId(item?.id || item?.txId, col);
-          addOp(doc(db, col, docId), {
-            ...stripMeta(item),
-            id: item?.id || docId,
-            ownerEmail: OWNER_EMAIL,
-            actor,
-            updatedAt: serverTimestamp()
-          });
-        }
-      }
-
-      addOp(doc(db, "hub_meta", "latest_snapshot"), {
-        txId: sanitizeId(op?.txId, "snap"),
-        clientTimestamp: op?.clientTimestamp || new Date().toISOString(),
-        deviceId: op?.deviceId || "",
-        actor,
-        syncedAt: serverTimestamp()
-      });
-
-      for (const b of batches) {
-        await b.commit();
-      }
-      return { ok: true };
     }
+    await batch.commit();
+    return { ok: true };
   },
 
   async pullSnapshot() {
-    if (!auth.currentUser) {
-      return { ok: false, reason: "not_authenticated" };
-    }
+    if (!auth.currentUser) return { ok: false, reason: "not_authenticated" };
     const result = {};
     let hasAnyDoc = false;
     for (const col of HUB_COLLECTIONS) {
@@ -273,38 +130,19 @@ window.FirebaseSyncBridge = {
 };
 
 let _remoteUnsub = null;
-
 onAuthStateChanged(auth, async (user) => {
-  if (_remoteUnsub) {
-    _remoteUnsub();
-    _remoteUnsub = null;
-  }
+  if (_remoteUnsub) { _remoteUnsub(); _remoteUnsub = null; }
   if (!user) return;
-
   const isOwner = (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
   window.currentAccountEmail = user.email || "";
   window.currentAccountRole = isOwner ? "owner" : "assistant";
   window.isOwnerLoggedIn = isOwner;
   if (typeof window.updateRoleUI === "function") window.updateRoleUI();
-
-  if (typeof window.applyFirebaseSnapshot === "function") {
-    const pulled = await window.FirebaseSyncBridge.pullSnapshot();
-    if (pulled?.ok && pulled.hasAnyDoc) {
-      window.applyFirebaseSnapshot(pulled.data);
-    }
+  const pulled = await window.FirebaseSyncBridge.pullSnapshot();
+  if (pulled?.ok && pulled.hasAnyDoc && typeof window.applyFirebaseSnapshot === "function") {
+    window.applyFirebaseSnapshot(pulled.data);
   }
-
-  if (navigator.onLine && typeof window.syncWithBackend === "function") {
-    window.syncWithBackend();
-  }
-
   _remoteUnsub = window.FirebaseSyncBridge.subscribeAll((col, rows) => {
-    if (typeof window.applyFirebaseCollection === "function") {
-      window.applyFirebaseCollection(col, rows);
-    }
+    if (typeof window.applyFirebaseCollection === "function") window.applyFirebaseCollection(col, rows);
   });
 });
-
-window.FirebaseHubMeta = {
-  collections: [...HUB_COLLECTIONS, "sync_ops", "hub_meta"]
-};
