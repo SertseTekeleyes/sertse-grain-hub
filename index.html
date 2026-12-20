@@ -1598,7 +1598,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.20.2"></script>
+  <script type="module" src="./firebase.js?v=2026.12.20.3"></script>
 
 <script>
 (function(){
@@ -1821,7 +1821,7 @@ function printSmartReport(){
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.20.2';
+  const APP_VERSION = '2026.12.20.3';
   window.SERTSE_APP_VERSION = APP_VERSION;
 
   if ('serviceWorker' in navigator) {
@@ -1861,109 +1861,6 @@ function printSmartReport(){
 
 
 <script>
-// Drop-in Delete Sync Patch for index.html (v2026.12.20.2)
-// Include this right before 
-<script>
-(function(){
-  const COLS = [
-    'grains','purchases','sales','baltinaBatches','returns',
-    'customerCredits','supplierCredits','brokers','logs','assistants'
-  ];
-  let _syncTimer = null;
-  let _suppressAutoSync = false;
-
-  window.__runWithoutAutoSync = function(fn) {
-    _suppressAutoSync = true;
-    try { return fn(); } finally { _suppressAutoSync = false; }
-  };
-
-  function makeSnapshotPayload() {
-    const snap = {};
-    for (const c of COLS) snap[c] = Array.isArray(state[c]) ? state[c] : [];
-    snap.deletedIds = state.deletedIds || {};
-    return snap;
-  }
-
-  window.__autoSyncOnSave = function() {
-    if (_suppressAutoSync) return;
-    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
-    const hasPendingSnap = state.syncQueue.some(op => op && op.type === 'state_snapshot' && op._auto);
-    if (!hasPendingSnap) {
-      state.syncQueue.push({
-        type: 'state_snapshot',
-        _auto: true,
-        txId: 'auto-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        clientTimestamp: new Date().toISOString(),
-        payload: makeSnapshotPayload()
-      });
-    } else {
-      for (const op of state.syncQueue) {
-        if (op && op.type === 'state_snapshot' && op._auto) {
-          op.payload = makeSnapshotPayload();
-          op.clientTimestamp = new Date().toISOString();
-        }
-      }
-    }
-    state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
-
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    clearTimeout(_syncTimer);
-    _syncTimer = setTimeout(() => {
-      if (typeof window.syncWithBackend === 'function') {
-        window.syncWithBackend();
-      }
-    }, 220);
-  };
-
-  const _origSync = window.syncWithBackend;
-  let _manualSync = false;
-  document.addEventListener('DOMContentLoaded', () => {
-    const btn = document.querySelector('button[onclick="syncWithBackend()"]');
-    if (btn) {
-      btn.addEventListener('click', () => { _manualSync = true; }, true);
-    }
-  });
-
-  window.syncWithBackend = async function() {
-    const wasManual = _manualSync;
-    _manualSync = false;
-    const origToast = window.toast;
-    if (!wasManual) {
-      window.toast = function(){};
-    }
-    try {
-      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function') {
-        state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
-        const remaining = [];
-        for (const op of state.syncQueue) {
-          try {
-            const payload = op.type === 'state_snapshot' ? makeSnapshotPayload() : op.payload;
-            const res = await window.FirebaseSyncBridge.pushOp({ ...op, payload });
-            if (!res || !res.ok) {
-              if (res && res.reason === 'not_authenticated') {
-                remaining.push(op);
-              }
-            }
-          } catch {
-            remaining.push(op);
-          }
-        }
-        state.syncQueue = remaining;
-        state.pendingSync = remaining.length ? { queuedAt: new Date().toISOString(), count: remaining.length } : null;
-        window.__runWithoutAutoSync(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)));
-        const sPill = document.getElementById('settings-sync-result');
-        if (sPill) sPill.textContent = remaining.length ? `Pending (${remaining.length})` : 'Synced';
-        if (wasManual && !remaining.length) origToast('ከዳታቤዝ ጋር ተመሳስሏል');
-        return;
-      }
-      if (typeof _origSync === 'function') return await _origSync();
-    } finally {
-      window.toast = origToast;
-    }
-  };
-})();
-</script>
-</body> (after ./firebase.js?v=2026.12.20.2)
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
