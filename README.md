@@ -1,10 +1,10 @@
-# Sertse Grain Trading Hub — Complete Sync & Strict Ledger Package (v2026.12.20.7)
+# Sertse Grain Trading Hub — Reciprocal Purchase/Inventory & Charts Package (v2026.12.20.8)
 
-## Included fixes
-1. **Button-to-Database Save & Queue Flush**:
-   - Inventory grain create/edit, Sales, Purchases, Brokers (lots/splits/deposits/cycles/notes), Baltina, Returns, Credits, Assistants, and Settings/PIN updates queue and flush to Firestore.
-   - Pending items in `syncQueue` are retried automatically when online and after auth/reload.
-2. **Strict Stock & Referential Integrity**:
-   - Blocks sales/edits that would cause negative stock; blocks deleting grains referenced by active/archived transactions.
-3. **Deploy**:
-   - Upload `index.html`, `firebase.js`, `firebase.json`, and `README.md` to GitHub (`main`), then deploy to Firebase Hosting.
+## What is fixed
+1. **Live Canvas Charts**:
+   - `renderDashboardChart` now draws daily Sales vs Purchases bars on `#pl-canvas`.
+   - `renderBrokerProfitChart` now draws profit/loss bars per broker on `#broker-pl-canvas`.
+2. **Reciprocal Purchase <-> Inventory Sync**:
+   - Submitting a purchase updates/creates the grain in Inventory, reconciles stock, and pushes both `grains` and `purchases` to Firestore.
+   - Selecting an existing grain in Purchases auto-fills its buy/sell prices and origin from Inventory.
+   - Each Inventory card shows its linked Purchase History and a quick button to jump to Purchases with that grain selected.
