@@ -1196,7 +1196,7 @@ function printSmartReport(){
     if (grain.stockAdjustmentKg === undefined || grain.stockAdjustmentKg === null) {
       grain.stockAdjustmentKg = Number(grain.stockKg || 0) - ledgerKg;
     }
-    return Number(grain.stockAdjustmentKg || 0) + ledgerKg;
+    return Math.max(0, Number(grain.stockAdjustmentKg || 0) + ledgerKg);
   };
 
   function enqueueSyncOp(op) {
@@ -1284,26 +1284,38 @@ function printSmartReport(){
     if (!document.hidden && navigator.onLine) flushSyncQueue(false);
   });
 
-  // Override submitSale with Timestamp + Negative Stock + Conflict Badge (Option A)
+  // Strict Stock Validation in submitSale: NO negative stock, NO override
   window.submitSale = function(e) {
     e.preventDefault();
     const g = state.grains.find(x => x.id === document.getElementById('sale-grain').value);
-    if (!g) { toast(currentLang === 'en' ? 'Please select a grain' : 'እህል ይምረጡ'); return; }
+    if (!g) {
+      toast(currentLang === 'en' ? 'Please select a grain' : 'እህል ይምረጡ');
+      return;
+    }
     const date = readEthDatePicker('sale-date', todayISO());
     const qty = Math.max(0.01, Number(document.getElementById('sale-qty').value || 0));
     const qtyKg = document.getElementById('sale-unit').value === 'quintal' ? qty * 100 : qty;
+    const availBeforeKg = Math.max(0, Number(getGrainAvailableStockKg(g) || 0));
+    if (availBeforeKg <= 0.01 || qtyKg > availBeforeKg + 0.01) {
+      const msg = currentLang === 'en'
+        ? `Insufficient stock. Available: ${fmtQ(availBeforeKg)}. Cannot sell ${fmtQ(qtyKg)}.`
+        : `ክምችት በቂ አይደለም። ያለው ክምችት ${fmtQ(availBeforeKg)} ብቻ ነው፤ ከዚህ በላይ መሸጥ አይቻልም።`;
+      toast(msg);
+      return;
+    }
     const priceQ = Math.max(0, Number(document.getElementById('sale-price').value || 0));
     const payType = document.getElementById('sale-pay-type').value;
     const customer = (document.getElementById('sale-customer').value || '').trim() || I18N[currentLang].walkinName;
+    if ((payType === 'credit' || payType === 'partial') && !(document.getElementById('sale-customer').value || '').trim()) {
+      toast(currentLang === 'en' ? 'Customer name is required for credit or partial sales' : 'በዱቤ ወይም በከፊል ክፍያ ሽያጭ የደንበኛ ስም ግዴታ ነው');
+      document.getElementById('sale-customer')?.focus();
+      return;
+    }
     const phone = (document.getElementById('sale-phone').value || '').trim();
     const total = (qtyKg / 100) * priceQ;
     const paid = payType === 'cash' ? total : payType === 'credit' ? 0 : Math.min(total, Number(document.getElementById('sale-paid-now')?.value || 0));
     const due = Math.max(0, total - paid);
     const realizedPL = (qtyKg / 100) * (priceQ - Number(g.buyPriceQ || 0));
-
-    const availBeforeKg = getGrainAvailableStockKg(g);
-    const projectedAfterKg = availBeforeKg - qtyKg;
-    const isConflict = projectedAfterKg < -0.01;
 
     const id = 'S-' + Date.now().toString().slice(-5);
     const txId = 'tx-' + id + '-' + getDeviceId();
@@ -1318,8 +1330,7 @@ function printSmartReport(){
       grainId: g.id, grainName: g.name, grainNameEn: g.nameEn || resolveGrainPair(g.name, '').nameEn,
       qtyKg, unitPriceQ: priceQ, costPriceQ: Number(g.buyPriceQ || 0),
       total, paid, payType, realizedPL,
-      syncStatus: isConflict ? 'conflict' : 'pending',
-      conflictNote: isConflict ? `Stock ${fmtQ(projectedAfterKg)}` : ''
+      syncStatus: 'pending'
     };
     state.sales.unshift(saleRec);
 
@@ -1339,17 +1350,12 @@ function printSmartReport(){
 
     document.getElementById('sale-form')?.reset();
     onSalePayTypeChange();
-    reconcileAllGrainStocks();
-    addLog('sale', `Sale ${id} (${isConflict ? 'CONFLICT' : 'OK'}) by ${currentAccountRole}`);
+    reconcileAllGrainStocks(true);
+    addLog('sale', `Sale ${id} by ${currentAccountRole}`);
     saveState();
     renderAll();
     flushSyncQueue(false);
-
-    if (isConflict) {
-      toast(currentLang === 'en' ? `Saved with STOCK CONFLICT (${fmtQ(projectedAfterKg)})` : `ተመዝግቧል — STOCK CONFLICT (${fmtQ(projectedAfterKg)})`);
-    } else {
-      toast(currentLang === 'en' ? 'Sale saved' : 'ሽያጭ ተመዝግቧል');
-    }
+    toast(currentLang === 'en' ? 'Sale saved' : 'ሽያጭ ተመዝግቧል');
   };
 
   // Enhance submitPurchase to store nameAm + nameEn
@@ -1622,7 +1628,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.20.5"></script>
+  <script type="module" src="./firebase.js?v=2026.12.20.6"></script>
 
 <script>
 (function(){
@@ -1845,7 +1851,7 @@ function printSmartReport(){
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.20.5';
+  const APP_VERSION = '2026.12.20.6';
   window.SERTSE_APP_VERSION = APP_VERSION;
 
   if ('serviceWorker' in navigator) {
@@ -2133,7 +2139,7 @@ function printSmartReport(){
 
 
 <script>
-// === UNIFIED TRANSACTION LEDGER & INVENTORY REVERSAL/EDIT SYNC (v2026.12.20.5) ===
+// === UNIFIED TRANSACTION LEDGER & INVENTORY REVERSAL/EDIT SYNC (v2026.12.20.6) ===
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
@@ -2220,7 +2226,7 @@ function printSmartReport(){
     if (grain.stockAdjustmentKg === undefined || grain.stockAdjustmentKg === null) {
       grain.stockAdjustmentKg = Number(grain.stockKg || 0) - ledgerKg;
     }
-    return Number(grain.stockAdjustmentKg || 0) + ledgerKg;
+    return Math.max(0, Number(grain.stockAdjustmentKg || 0) + ledgerKg);
   };
 
   window.reconcileAllGrainStocks = function(syncChanged = false) {
@@ -2300,6 +2306,19 @@ function printSmartReport(){
     window.saveSaleEdits = function(id) {
       const s = (state.sales || []).find(x => x.id === id);
       const grainId = s?.grainId;
+      const prevSale = (state.sales || []).find(x => x.id === id);
+      const prevQtyKg = Number(prevSale?.qtyKg || 0);
+      const reqQtyKg = Math.max(1, Number(document.getElementById('es-qty-q')?.value || 0.01) * 100);
+      const gForSale = (state.grains || []).find(x => x.id === prevSale?.grainId || x.name === prevSale?.grainName);
+      if (gForSale) {
+        const availWithRefundKg = getGrainAvailableStockKg(gForSale) + prevQtyKg;
+        if (reqQtyKg > availWithRefundKg + 0.01) {
+          toast(currentLang === 'en'
+            ? `Insufficient stock for edit. Max available: ${fmtQ(availWithRefundKg)}.`
+            : `ለማስተካከል ክምችት በቂ አይደለም። የሚገኘው ከፍተኛ መጠን ${fmtQ(availWithRefundKg)} ነው።`);
+          return;
+        }
+      }
       const res = origSaveSaleEdits.call(this, id);
       const updated = (state.sales || []).find(x => x.id === id);
       if (updated) {
@@ -2470,6 +2489,21 @@ function printSmartReport(){
       window.openDeleteConfirmModal = function(opts) {
         const origConfirm = opts.onConfirm;
         opts.onConfirm = function() {
+          const gObj = (state.grains || []).find(x => x.id === grainId);
+          const hasSales = (state.sales || []).some(s => matchesGrain(gObj, s.grainId, s.grainName));
+          const hasPur = (state.purchases || []).some(p => matchesGrain(gObj, p.grainId, p.grainName));
+          const hasRet = (state.returns || []).some(r => matchesGrain(gObj, r.grainId, r.grainName));
+          const hasBalt = (state.baltinaBatches || []).some(b => matchesGrain(gObj, b.rawGrainId, b.rawGrainName) || (gObj && b.outputName === gObj.name));
+          const hasBroker = (state.brokers || []).some(br =>
+            (br.lots || []).some(l => matchesGrain(gObj, l.grainId, l.grainName)) ||
+            (br.archivedCycles || []).some(c => (c.lots || []).some(l => matchesGrain(gObj, l.grainId, l.grainName)))
+          );
+          if (hasSales || hasPur || hasRet || hasBalt || hasBroker) {
+            toast(currentLang === 'en'
+              ? 'Cannot delete grain while linked to sales, purchases, broker lots, baltina, or returns.'
+              : 'ይህ እህል ከሽያጭ፣ ከግዢ፣ ከደላላ ሎት፣ ከባልትና ወይም ከተመላሽ ጋር ስለተያያዘ መሰረዝ አይቻልም።');
+            return;
+          }
           if (typeof origConfirm === 'function') origConfirm();
           if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('grains', grainId);
         };
