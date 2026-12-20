@@ -1,11 +1,11 @@
-# Sertse Grain Trading Hub — Fixed Hosting Package (v2026.12.20.4)
+# Sertse Grain Trading Hub — Unified Ledger Package (v2026.12.20.5)
 
-## What was fixed
-1. **Broker & Global State Sync Fix (`window.state` / `window.selectedBrokerId`)**:
-   - Previously, `let state = loadState();` and `let isOwnerLoggedIn`, `let currentAccountRole`, `let currentAccountEmail`, `let selectedBrokerId` were lexical globals not attached to `window`. As a result, `firebase.js` (an ES module) could not read or write them (`typeof window.state !== "undefined"` was always `false`), causing broker saves, deletes, and auth role updates to fail to sync or be overwritten on refresh.
-   - Added `Object.defineProperty(window, ...)` bridges for `state`, `selectedBrokerId`, `isOwnerLoggedIn`, `currentAccountRole`, and `currentAccountEmail` so both `index.html` and `firebase.js` share the exact same live state.
-2. **Removed stray comment/text artifacts** and bumped cache-busting versions (`v=2026.12.20.4`).
+## What is unified now
+1. **Single-Source-of-Truth Inventory Ledger**:
+   - `stockKg = stockAdjustmentKg + purchases - sales - brokerLots - baltinaRaw + baltinaOut + returnsDelta`
+   - Selling deducts stock; buying adds stock; giving a lot to a broker deducts stock.
+2. **Edit & Delete Reversal / Re-Sync**:
+   - Editing or deleting a **Sale** or **Purchase** automatically recalculates `stockKg`, updates/removes linked `customerCredits` / `supplierCredits`, queues `delete_doc` / `upsert_doc` for Firestore, and syncs connected grain docs.
+   - Deleting/editing **Broker lots**, **Baltina batches**, **Returns**, or **Inventory grains** also syncs to Firestore.
 3. **Deploy**:
-   ```bash
-   firebase deploy --only hosting
-   ```
+   - Upload `index.html`, `firebase.js`, `firebase.json`, and `README.md` to GitHub (`main`), then run `firebase deploy --only hosting` (or let GitHub Actions deploy).

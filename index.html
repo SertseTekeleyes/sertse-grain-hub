@@ -1622,7 +1622,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.20.4"></script>
+  <script type="module" src="./firebase.js?v=2026.12.20.5"></script>
 
 <script>
 (function(){
@@ -1845,7 +1845,7 @@ function printSmartReport(){
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.20.4';
+  const APP_VERSION = '2026.12.20.5';
   window.SERTSE_APP_VERSION = APP_VERSION;
 
   if ('serviceWorker' in navigator) {
@@ -2125,6 +2125,371 @@ function printSmartReport(){
       const res = origSubmitReturn.call(this, e);
       const latest = (state.returns || [])[0];
       if (latest) syncDoc('returns', latest);
+      return res;
+    };
+  }
+})();
+</script>
+
+
+<script>
+// === UNIFIED TRANSACTION LEDGER & INVENTORY REVERSAL/EDIT SYNC (v2026.12.20.5) ===
+(function () {
+  const COLS = [
+    'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
+    'customerCredits', 'supplierCredits', 'brokers', 'logs', 'assistants'
+  ];
+
+  function ensureDeletedIds() {
+    if (!state.deletedIds || typeof state.deletedIds !== 'object') state.deletedIds = {};
+    for (const c of COLS) {
+      if (!state.deletedIds[c] || typeof state.deletedIds[c] !== 'object') state.deletedIds[c] = {};
+    }
+    return state.deletedIds;
+  }
+
+  function syncDocNow(col, docObj) {
+    if (!docObj || !docObj.id) return;
+    const txId = `upsert-${col}-${docObj.id}-${Date.now()}`;
+    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+    state.syncQueue.push({
+      type: 'upsert_doc',
+      col,
+      docId: String(docObj.id),
+      doc: JSON.parse(JSON.stringify(docObj)),
+      txId,
+      clientTimestamp: new Date().toISOString(),
+      attempts: 0
+    });
+    state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
+    saveState();
+    if (navigator.onLine && typeof window.syncWithBackend === 'function') {
+      window.syncWithBackend();
+    }
+  }
+
+  function syncGrainById(grainId) {
+    if (!grainId) return;
+    const g = (state.grains || []).find(x => x.id === grainId);
+    if (g) syncDocNow('grains', g);
+  }
+
+  function getBrokerActiveAndArchivedKg(grain) {
+    let kg = 0;
+    (state.brokers || []).forEach(br => {
+      (br.lots || []).forEach(l => {
+        if (matchesGrain(grain, l.grainId, l.grainName)) kg += Number(l.qtyKg || 0);
+      });
+      (br.archivedCycles || []).forEach(c => {
+        (c.lots || []).forEach(l => {
+          if (matchesGrain(grain, l.grainId, l.grainName)) kg += Number(l.qtyKg || 0);
+        });
+      });
+    });
+    return kg;
+  }
+
+  // Strict derived ledger formula:
+  // stockKg = initialAdjustmentKg + purchases - sales - brokerLots - baltinaRaw + baltinaOut + returnsDelta
+  window.getGrainLedgerTotalsKg = function(grain) {
+    if (!grain) return { purchasedKg: 0, soldKg: 0, brokerKg: 0, baltinaRawKg: 0, baltinaOutKg: 0, retDeltaKg: 0, ledgerKg: 0 };
+    const purchasedKg = (state.purchases || [])
+      .filter(p => matchesGrain(grain, p.grainId, p.grainName))
+      .reduce((s, p) => s + Number(p.qtyKg || (Number(p.qtyQ || 0) * 100) || 0), 0);
+    const soldKg = (state.sales || [])
+      .filter(s => matchesGrain(grain, s.grainId, s.grainName))
+      .reduce((s, x) => s + Number(x.qtyKg || 0), 0);
+    const brokerKg = getBrokerActiveAndArchivedKg(grain);
+    const baltinaRawKg = (state.baltinaBatches || [])
+      .filter(b => matchesGrain(grain, b.rawGrainId, b.rawGrainName))
+      .reduce((s, b) => s + Number(b.rawKg || 0), 0);
+    const baltinaOutKg = (state.baltinaBatches || [])
+      .filter(b => grain.name === b.outputName)
+      .reduce((s, b) => s + Number(b.outputKg || 0), 0);
+    const retDeltaKg = (state.returns || [])
+      .reduce((s, r) => matchesGrain(grain, r.grainId, r.grainName)
+        ? s + (r.kind === 'sale_return' ? Number(r.qtyKg || 0) : -Number(r.qtyKg || 0))
+        : s, 0);
+    const ledgerKg = purchasedKg - soldKg - brokerKg - baltinaRawKg + baltinaOutKg + retDeltaKg;
+    return { purchasedKg, soldKg, brokerKg, baltinaRawKg, baltinaOutKg, retDeltaKg, ledgerKg };
+  };
+
+  window.getGrainAvailableStockKg = function(grain) {
+    if (!grain) return 0;
+    const { ledgerKg } = window.getGrainLedgerTotalsKg(grain);
+    if (grain.stockAdjustmentKg === undefined || grain.stockAdjustmentKg === null) {
+      grain.stockAdjustmentKg = Number(grain.stockKg || 0) - ledgerKg;
+    }
+    return Number(grain.stockAdjustmentKg || 0) + ledgerKg;
+  };
+
+  window.reconcileAllGrainStocks = function(syncChanged = false) {
+    (state.grains || []).forEach(g => {
+      const prev = Number(g.stockKg || 0);
+      const next = window.getGrainAvailableStockKg(g);
+      g.stockKg = next;
+      if (syncChanged && Math.abs(prev - next) > 0.001) {
+        syncGrainById(g.id);
+      }
+    });
+  };
+
+  // Reverse/adjust customer credit linked to a sale reference
+  function adjustCustomerCreditForSale(sale, newDue) {
+    if (!sale || !sale.id) return;
+    const cust = String(sale.customer || '').trim();
+    if (!cust) return;
+    let acc = (state.customerCredits || []).find(a =>
+      (a.items || []).some(it => it.ref === sale.id) ||
+      String(a.name || '').toLowerCase() === cust.toLowerCase()
+    );
+    if (newDue > 0.01) {
+      if (!acc) {
+        acc = { id: 'CC-' + Date.now().toString().slice(-4), name: cust, phone: sale.phone || '', paid: 0, items: [] };
+        state.customerCredits.push(acc);
+      }
+      const existingIdx = (acc.items || []).findIndex(it => it.ref === sale.id);
+      const item = { ref: sale.id, date: sale.date, grainName: sale.grainName, qtyKg: sale.qtyKg, amount: Number(newDue.toFixed(2)) };
+      if (existingIdx >= 0) acc.items[existingIdx] = item;
+      else acc.items.push(item);
+      syncDocNow('customerCredits', acc);
+    } else if (acc) {
+      acc.items = (acc.items || []).filter(it => it.ref !== sale.id);
+      if (!acc.items.length && Number(acc.paid || 0) <= 0.01) {
+        state.customerCredits = (state.customerCredits || []).filter(x => x.id !== acc.id);
+        if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('customerCredits', acc.id);
+      } else {
+        syncDocNow('customerCredits', acc);
+      }
+    }
+  }
+
+  // Reverse/adjust supplier credit linked to a purchase reference
+  function adjustSupplierCreditForPurchase(pur, newDue) {
+    if (!pur || !pur.id) return;
+    const supp = String(pur.supplier || '').trim();
+    if (!supp) return;
+    let acc = (state.supplierCredits || []).find(a =>
+      (a.items || []).some(it => it.ref === pur.id) ||
+      String(a.name || '').toLowerCase() === supp.toLowerCase()
+    );
+    if (newDue > 0.01) {
+      if (!acc) {
+        acc = { id: 'SC-' + Date.now().toString().slice(-4), name: supp, phone: pur.phone || '', paid: 0, items: [] };
+        state.supplierCredits.push(acc);
+      }
+      const existingIdx = (acc.items || []).findIndex(it => it.ref === pur.id);
+      const item = { ref: pur.id, date: pur.date, grainName: pur.grainName, qtyKg: pur.qtyKg, amount: Number(newDue.toFixed(2)) };
+      if (existingIdx >= 0) acc.items[existingIdx] = item;
+      else acc.items.push(item);
+      syncDocNow('supplierCredits', acc);
+    } else if (acc) {
+      acc.items = (acc.items || []).filter(it => it.ref !== pur.id);
+      if (!acc.items.length && Number(acc.paid || 0) <= 0.01) {
+        state.supplierCredits = (state.supplierCredits || []).filter(x => x.id !== acc.id);
+        if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('supplierCredits', acc.id);
+      } else {
+        syncDocNow('supplierCredits', acc);
+      }
+    }
+  }
+
+  // Wrap SALE edit & delete so inventory + credits + Firestore stay 100% consistent
+  const origSaveSaleEdits = window.saveSaleEdits;
+  if (typeof origSaveSaleEdits === 'function') {
+    window.saveSaleEdits = function(id) {
+      const s = (state.sales || []).find(x => x.id === id);
+      const grainId = s?.grainId;
+      const res = origSaveSaleEdits.call(this, id);
+      const updated = (state.sales || []).find(x => x.id === id);
+      if (updated) {
+        const due = Math.max(0, Number(updated.total || 0) - Number(updated.paid || 0));
+        adjustCustomerCreditForSale(updated, due);
+        window.reconcileAllGrainStocks(true);
+        syncDocNow('sales', updated);
+        if (grainId) syncGrainById(grainId);
+        addLog('sale', `Edited sale ${id} -> stock reconciled`);
+        saveState();
+      }
+      return res;
+    };
+  }
+
+  const origDeleteSale = window.deleteSale;
+  if (typeof origDeleteSale === 'function') {
+    window.deleteSale = function(id) {
+      const origConfirmModal = window.openDeleteConfirmModal;
+      window.openDeleteConfirmModal = function(opts) {
+        const origConfirm = opts.onConfirm;
+        opts.onConfirm = function() {
+          const sale = (state.sales || []).find(x => x.id === id);
+          const grainId = sale?.grainId;
+          if (typeof origConfirm === 'function') origConfirm();
+          if (sale) adjustCustomerCreditForSale(sale, 0);
+          window.reconcileAllGrainStocks(true);
+          if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('sales', id);
+          if (grainId) syncGrainById(grainId);
+          addLog('sale', `Deleted sale ${id} -> stock restored`);
+          saveState();
+        };
+        return origConfirmModal.call(this, opts);
+      };
+      try { return origDeleteSale.call(this, id); }
+      finally { window.openDeleteConfirmModal = origConfirmModal; }
+    };
+  }
+
+  // Wrap PURCHASE edit & delete
+  const origSavePurchaseEdits = window.savePurchaseEdits;
+  if (typeof origSavePurchaseEdits === 'function') {
+    window.savePurchaseEdits = function(id) {
+      const p = (state.purchases || []).find(x => x.id === id);
+      const grainId = p?.grainId;
+      const res = origSavePurchaseEdits.call(this, id);
+      const updated = (state.purchases || []).find(x => x.id === id);
+      if (updated) {
+        const due = Math.max(0, Number(updated.total || 0) - Number(updated.paid || 0));
+        adjustSupplierCreditForPurchase(updated, due);
+        window.reconcileAllGrainStocks(true);
+        syncDocNow('purchases', updated);
+        if (grainId) syncGrainById(grainId);
+        addLog('purchase', `Edited purchase ${id} -> stock reconciled`);
+        saveState();
+      }
+      return res;
+    };
+  }
+
+  const origDeletePurchase = window.deletePurchase;
+  if (typeof origDeletePurchase === 'function') {
+    window.deletePurchase = function(id) {
+      const origConfirmModal = window.openDeleteConfirmModal;
+      window.openDeleteConfirmModal = function(opts) {
+        const origConfirm = opts.onConfirm;
+        opts.onConfirm = function() {
+          const pur = (state.purchases || []).find(x => x.id === id);
+          const grainId = pur?.grainId;
+          if (typeof origConfirm === 'function') origConfirm();
+          if (pur) adjustSupplierCreditForPurchase(pur, 0);
+          window.reconcileAllGrainStocks(true);
+          if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('purchases', id);
+          if (grainId) syncGrainById(grainId);
+          addLog('purchase', `Deleted purchase ${id} -> stock reversed`);
+          saveState();
+        };
+        return origConfirmModal.call(this, opts);
+      };
+      try { return origDeletePurchase.call(this, id); }
+      finally { window.openDeleteConfirmModal = origConfirmModal; }
+    };
+  }
+
+  // Wrap BROKER lot add/edit/delete so stock is strictly deducted/restored & synced
+  ['saveBrokerLot', 'saveBrokerLotEdits', 'saveBrokerSplit'].forEach(fn => {
+    const orig = window[fn];
+    if (typeof orig !== 'function') return;
+    window[fn] = function(brId, lotId) {
+      const br = (state.brokers || []).find(b => b.id === brId);
+      const lot = br?.lots?.find(l => l.id === lotId);
+      const grainId = lot?.grainId || document.getElementById('bl-grain')?.value;
+      const res = orig.apply(this, arguments);
+      window.reconcileAllGrainStocks(true);
+      if (grainId) syncGrainById(grainId);
+      return res;
+    };
+  });
+
+  const origDeleteBrokerLot = window.deleteBrokerLot;
+  if (typeof origDeleteBrokerLot === 'function') {
+    window.deleteBrokerLot = function(brId, lotId) {
+      const origConfirmModal = window.openDeleteConfirmModal;
+      window.openDeleteConfirmModal = function(opts) {
+        const origConfirm = opts.onConfirm;
+        opts.onConfirm = function() {
+          const br = (state.brokers || []).find(b => b.id === brId);
+          const lot = br?.lots?.find(l => l.id === lotId);
+          const grainId = lot?.grainId;
+          if (typeof origConfirm === 'function') origConfirm();
+          window.reconcileAllGrainStocks(true);
+          if (grainId) syncGrainById(grainId);
+        };
+        return origConfirmModal.call(this, opts);
+      };
+      try { return origDeleteBrokerLot.call(this, brId, lotId); }
+      finally { window.openDeleteConfirmModal = origConfirmModal; }
+    };
+  }
+
+  // Wrap BALTINA delete & RETURN delete
+  const origDeleteBaltina = window.deleteBaltinaBatch;
+  if (typeof origDeleteBaltina === 'function') {
+    window.deleteBaltinaBatch = function(batchId) {
+      const origConfirmModal = window.openDeleteConfirmModal;
+      window.openDeleteConfirmModal = function(opts) {
+        const origConfirm = opts.onConfirm;
+        opts.onConfirm = function() {
+          const b = (state.baltinaBatches || []).find(x => x.id === batchId);
+          if (typeof origConfirm === 'function') origConfirm();
+          window.reconcileAllGrainStocks(true);
+          if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('baltinaBatches', batchId);
+          if (b?.rawGrainId) syncGrainById(b.rawGrainId);
+        };
+        return origConfirmModal.call(this, opts);
+      };
+      try { return origDeleteBaltina.call(this, batchId); }
+      finally { window.openDeleteConfirmModal = origConfirmModal; }
+    };
+  }
+
+  const origDeleteReturn = window.deleteReturn;
+  if (typeof origDeleteReturn === 'function') {
+    window.deleteReturn = function(id) {
+      const r = (state.returns || []).find(x => x.id === id);
+      const res = origDeleteReturn.call(this, id);
+      window.reconcileAllGrainStocks(true);
+      if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('returns', id);
+      if (r?.grainId) syncGrainById(r.grainId);
+      return res;
+    };
+  }
+
+  // Wrap INVENTORY grain edit & delete
+  const origSaveInvEdits = window.saveInventoryGrainEdits;
+  if (typeof origSaveInvEdits === 'function') {
+    window.saveInventoryGrainEdits = function(grainId) {
+      const res = origSaveInvEdits.call(this, grainId);
+      syncGrainById(grainId);
+      return res;
+    };
+  }
+
+  const origDeleteInvGrain = window.deleteInventoryGrain;
+  if (typeof origDeleteInvGrain === 'function') {
+    window.deleteInventoryGrain = function(grainId) {
+      const origConfirmModal = window.openDeleteConfirmModal;
+      window.openDeleteConfirmModal = function(opts) {
+        const origConfirm = opts.onConfirm;
+        opts.onConfirm = function() {
+          if (typeof origConfirm === 'function') origConfirm();
+          if (typeof window.queueDeleteDoc === 'function') window.queueDeleteDoc('grains', grainId);
+        };
+        return origConfirmModal.call(this, opts);
+      };
+      try { return origDeleteInvGrain.call(this, grainId); }
+      finally { window.openDeleteConfirmModal = origConfirmModal; }
+    };
+  }
+
+  // Also sync new grain created during purchase
+  const origSubmitPurchase = window.submitPurchase;
+  if (typeof origSubmitPurchase === 'function') {
+    window.submitPurchase = function(e) {
+      const res = origSubmitPurchase.call(this, e);
+      const latest = (state.purchases || [])[0];
+      if (latest) {
+        syncDocNow('purchases', latest);
+        if (latest.grainId) syncGrainById(latest.grainId);
+      }
       return res;
     };
   }
