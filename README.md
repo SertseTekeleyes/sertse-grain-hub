@@ -1,10 +1,8 @@
-# Sertse Grain Trading Hub — Reciprocal Purchase/Inventory & Charts Package (v2026.12.20.8)
+# Sertse Grain Trading Hub — Broker Archive Carryover & Revert Package (v2026.12.20.12)
 
-## What is fixed
-1. **Live Canvas Charts**:
-   - `renderDashboardChart` now draws daily Sales vs Purchases bars on `#pl-canvas`.
-   - `renderBrokerProfitChart` now draws profit/loss bars per broker on `#broker-pl-canvas`.
-2. **Reciprocal Purchase <-> Inventory Sync**:
-   - Submitting a purchase updates/creates the grain in Inventory, reconciles stock, and pushes both `grains` and `purchases` to Firestore.
-   - Selecting an existing grain in Purchases auto-fills its buy/sell prices and origin from Inventory.
-   - Each Inventory card shows its linked Purchase History and a quick button to jump to Purchases with that grain selected.
+## What changed
+- **Archive Carryover (`archiveBrokerCycle`)**:
+  - Archives a cycle once all lots are settled (`remainingKg <= 0.01`), even if there is an over-deposit/credit (`carryoverCredit`).
+  - Automatically transfers any credit/over-deposit to the next cycle as a carryover entry (`FROM-CYCLE-X`) and marks it in both the archive table and the Print Preview statement.
+- **Full Revert (`revertBrokerArchivedCycle`)**:
+  - Restores the archived cycle's lots, deposits, cycle number, and reconciles inventory stock back as it was.
