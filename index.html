@@ -736,9 +736,9 @@
       const cycleTabsHtml=(br.cycles||[]).length>1?`<div class="cycle-tabs-bar">${br.cycles.map(c=>`<button type="button" class="cycle-tab-btn ${Number(c.cycleNo)===shownCycleNo?'active':''}" onclick="selectBrokerCycleTab('${br.id}',${Number(c.cycleNo)})">#${Number(c.cycleNo)}</button>`).join('')}</div>`:'';
       const m=computeBrokerMetrics(br);
       const canArchive=(br.lots||[]).length>0&&m.remainingKg<=0.01;
-      const table1Rows=(br.lots||[]).map(l=>{const rem=getBrokerLotRemKg(l),isDone=rem<=0.01;return `<tr class="${isDone?'settled-row':''}"><td>${esc(formatEthiopianDate(l.date))}</td><td><b>${esc(l.grainName)}</b></td><td>${fmtQ(l.qtyKg)}</td><td>${fmtQ(rem)}</td><td><span class="badge ${isDone?'b-ok':'b-wheat'}">${isDone?'የተጣጣለ':'ክፍት'}</span></td><td>${renderLotSplitsCell(l)}</td><td style="white-space:nowrap;">${!isDone?`<button type="button" class="btn btn-sm btn-soft" onclick="openBrokerSplitModal('${br.id}','${l.id}')">⚖️ አጣጣ</button>`:''} ${renderOwnerActions(`openEditBrokerLotModal('${br.id}','${l.id}')`,`deleteBrokerLot('${br.id}','${l.id}')`)}</td></tr>`;}).join('');
-      const table2Rows=(br.deposits||[]).map(d=>`<tr><td>${esc(formatEthiopianDate(d.date))}</td><td>${esc(d.bank||'CBE')}</td><td>${esc(d.ref||'--')}</td><td><b>${fmtETB(d.amount)}</b>${d.isProfitSettlement?' <span class="badge b-ok">ማጣጫ</span>':''}</td><td style="white-space:nowrap;">${renderOwnerActions(`openEditBrokerDepositModal('${br.id}','${d.id}')`,`deleteBrokerDeposit('${br.id}','${d.id}')`)}</td></tr>`).join('');
-      activeWrap.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;"><div><div class="card-title">🤝 ${esc(br.name)} <span class="badge b-wheat">#${shownCycleNo}</span></div><div class="card-sub">${esc(br.phone||'')}</div></div><div style="display:flex;flex-wrap:wrap;gap:6px;"><button type="button" class="btn btn-sm btn-soft" onclick="openEditBrokerModal('${br.id}')">✏️ ደላላ አርም</button><button type="button" class="btn btn-sm btn-soft" onclick="openAddBrokerLotModal('${br.id}')">📦 እቃ ስጠው</button><button type="button" class="btn btn-sm btn-soft" onclick="openAddBrokerDepositModal('${br.id}')">💳 ዲፖዚት ጨምር</button>${m.creditToBroker>0.01?`<button type="button" class="btn btn-sm btn-soft" onclick="openSettleBrokerProfitModal('${br.id}')">💰 ትርፍ አጣጣ</button>`:''}<button type="button" class="btn btn-sm ${canArchive?'btn-primary':'btn'}" onclick="archiveBrokerCycle('${br.id}')">🗄️ ወደ ታሪክ</button><button type="button" class="btn btn-sm btn-danger" onclick="deleteBroker('${br.id}')">⏸️ ኢናክቲቭ</button><button type="button" class="btn btn-sm btn-soft" onclick="previewBrokerStatement('${br.id}')">👁️ ፕሪንት ፕሪቪው</button><button type="button" class="btn btn-sm btn-danger" onclick="permanentlyDeleteBroker('${br.id}')">🗑️ ሙሉ ሰርዝ</button></div></div>${cycleTabsHtml}<div class="grid-5 section-gap"><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">የወሰደው</div><div class="kpi-value">${fmtQ(m.dispatchedKg)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">የቀረበት</div><div class="kpi-value">${fmtQ(m.remainingKg)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">ጠቅላላ ዲፖዚት</div><div class="kpi-value">${fmtETB(m.depositsTotal)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">የተጣጣለ ት/ኪ</div><div class="kpi-value" style="color:${m.totalPL>=0?'var(--ok)':'var(--danger)'};">${fmtETB(m.totalPL)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">${m.netBalance<-0.01?'የደላላ ቀሪ':'ቀሪ ሂሳብ'}</div><div class="kpi-value" style="color:${m.netBalance>0.01?'var(--danger)':'var(--ok)'};">${m.netBalance<-0.01?`+${fmtETB(m.creditToBroker)}`:fmtETB(m.balanceDue)}</div></div></div><div class="section-gap"><div class="card-title" style="font-size:0.92rem;">1. የእቃ ዝርዝር እና ማጣጣሚያ</div><div class="table-wrap" style="margin-top:6px;"><table><thead><tr><th>ቀን</th><th>እህል</th><th>የወሰደው</th><th>ቀሪ</th><th>ሁኔታ</th><th>ዝርዝር & ት/ኪ</th><th>ድርጊት</th></tr></thead><tbody>${table1Rows||'<tr><td colspan="7">--</td></tr>'}</tbody></table></div></div><div class="section-gap"><div class="card-title" style="font-size:0.92rem;">2. የዲፖዚት ሪኮርድ</div><div class="table-wrap" style="margin-top:6px;"><table><thead><tr><th>ቀን</th><th>ባንክ</th><th>ትራንዛክሽን አይዲ</th><th>መጠን</th><th>ድርጊት</th></tr></thead><tbody>${table2Rows||'<tr><td colspan="5">--</td></tr>'}</tbody></table></div></div></div>`;
+      const table1Rows=(br.lots||[]).map(l=>{const rem=getBrokerLotRemKg(l),isDone=rem<=0.01;return `<tr class="${isDone?'settled-row':''}"><td>${esc(formatEthiopianDate(l.date))}</td><td><b>${esc(l.grainName)}</b></td><td>${fmtQ(l.qtyKg)}</td><td>${fmtQ(rem)}</td><td><span class="badge ${isDone?'b-ok':'b-wheat'}">${isDone?'የተጣጣለ':'ክፍት'}</span></td><td>${renderLotSplitsCell(l)}</td><td style="white-space:nowrap;">${!isDone?`<button type="button" class="btn btn-sm btn-soft" onclick="openBrokerSplitModal('${br.id}','${l.id}')">⚖️ አጣጣ</button>`:''} <button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው" onclick="previewBrokerLotRow('${br.id}','${l.id}')">👁️</button> ${renderOwnerActions(`openEditBrokerLotModal('${br.id}','${l.id}')`,`deleteBrokerLot('${br.id}','${l.id}')`)}</td></tr>`;}).join('');
+      const table2Rows=(br.deposits||[]).map(d=>`<tr><td>${esc(formatEthiopianDate(d.date))}</td><td>${esc(d.bank||'CBE')}</td><td>${esc(d.ref||'--')}</td><td><b>${fmtETB(d.amount)}</b>${d.isProfitSettlement?' <span class="badge b-ok">ማጣጫ</span>':''}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው" onclick="previewBrokerDepositRow('${br.id}','${d.id}')">👁️</button> ${renderOwnerActions(`openEditBrokerDepositModal('${br.id}','${d.id}')`,`deleteBrokerDeposit('${br.id}','${d.id}')`)}</td></tr>`).join('');
+      activeWrap.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;"><div><div class="card-title">🤝 ${esc(br.name)} <span class="badge b-wheat">#${shownCycleNo}</span></div><div class="card-sub">${esc(br.phone||'')}</div></div><div style="display:flex;flex-wrap:wrap;gap:6px;"><button type="button" class="btn btn-sm btn-soft" onclick="openEditBrokerModal('${br.id}')">✏️ ደላላ አርም</button><button type="button" class="btn btn-sm btn-soft" onclick="openAddBrokerLotModal('${br.id}')">📦 እቃ ስጠው</button><button type="button" class="btn btn-sm btn-soft" onclick="openAddBrokerDepositModal('${br.id}')">💳 ዲፖዚት ጨምር</button>${m.creditToBroker>0.01?`<button type="button" class="btn btn-sm btn-soft" onclick="openSettleBrokerProfitModal('${br.id}')">💰 ትርፍ አጣጣ</button>`:''}<button type="button" class="btn btn-sm ${canArchive?'btn-primary':'btn'}" onclick="archiveBrokerCycle('${br.id}')">🗄️ ወደ ታሪክ</button><button type="button" class="btn btn-sm btn-danger" onclick="deleteBroker('${br.id}')">⏸️ ኢናክቲቭ</button><button type="button" class="btn btn-sm btn-danger" onclick="permanentlyDeleteBroker('${br.id}')">🗑️ ሙሉ ሰርዝ</button></div></div>${cycleTabsHtml}<div class="grid-5 section-gap"><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">የወሰደው</div><div class="kpi-value">${fmtQ(m.dispatchedKg)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">የቀረበት</div><div class="kpi-value">${fmtQ(m.remainingKg)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">ጠቅላላ ዲፖዚት</div><div class="kpi-value">${fmtETB(m.depositsTotal)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">የተጣጣለ ት/ኪ</div><div class="kpi-value" style="color:${m.totalPL>=0?'var(--ok)':'var(--danger)'};">${fmtETB(m.totalPL)}</div></div><div class="card" style="padding:10px;background:var(--surface-alt);"><div class="kpi-label">${m.netBalance<-0.01?'የደላላ ቀሪ':'ቀሪ ሂሳብ'}</div><div class="kpi-value" style="color:${m.netBalance>0.01?'var(--danger)':'var(--ok)'};">${m.netBalance<-0.01?`+${fmtETB(m.creditToBroker)}`:fmtETB(m.balanceDue)}</div></div></div><div class="section-gap"><div class="card-title" style="font-size:0.92rem;">1. የእቃ ዝርዝር እና ማጣጣሚያ</div><div class="table-wrap" style="margin-top:6px;"><table><thead><tr><th>ቀን</th><th>እህል</th><th>የወሰደው</th><th>ቀሪ</th><th>ሁኔታ</th><th>ዝርዝር & ት/ኪ</th><th>ድርጊት</th></tr></thead><tbody>${table1Rows||'<tr><td colspan="7">--</td></tr>'}</tbody></table></div></div><div class="section-gap"><div class="card-title" style="font-size:0.92rem;">2. የዲፖዚት ሪኮርድ</div><div class="table-wrap" style="margin-top:6px;"><table><thead><tr><th>ቀን</th><th>ባንክ</th><th>ትራንዛክሽን አይዲ</th><th>መጠን</th><th>ድርጊት</th></tr></thead><tbody>${table2Rows||'<tr><td colspan="5">--</td></tr>'}</tbody></table></div></div></div>`;
       archiveWrap.innerHTML=`<div class="card"><div class="card-title">🗄️ ${esc(br.name)} — የተወራረደ ታሪክ</div><div class="table-wrap" style="margin-top:8px;"><table><thead><tr><th>ዙር</th><th>የተዘጋበት ቀን</th><th>ሎቶች</th><th>ድርጊት</th></tr></thead><tbody>${(br.archivedCycles||[]).map((c,i)=>{
   const cSettledKg=Number(c.settledKg ?? (c.lots||[]).reduce((s,l)=>s+getBrokerLotSettledKg(l),0));
   const cCarry=Number(c.carryoverCredit||0);
@@ -765,13 +765,30 @@
       if(!br||!lot)return;
       const remQ=getBrokerLotRemKg(lot)/100;
       const costQ=getBrokerLotCostQ(lot);
+      const splits=lot.splits||[];
+      const splitsListHtml = splits.length
+        ? `<div class="preview-box" style="margin-top:0;margin-bottom:10px;">
+             <div style="font-weight:700;margin-bottom:4px;">የተጣጡ ዝርዝሮች (${splits.length})</div>
+             ${splits.map((sp,idx)=>{
+               const spQ=(Number(sp.qtyKg||0)/100).toFixed(2);
+               const spP=Number(sp.priceQ||0);
+               const spPl=getBrokerSplitPL(lot,sp);
+               return `<div class="preview-row" style="border-bottom:1px dashed var(--line);padding:4px 0;">
+                 <span>#${idx+1} — <b>${spQ} ${unitQLabel()}</b> × ${fmtETB(spP)}</span>
+                 <span class="badge ${spPl>=0?'b-ok':'b-danger'}">${spPl>=0?'+':''}${fmtETB(spPl)}</span>
+               </div>`;
+             }).join('')}
+           </div>`
+        : `<div class="preview-box" style="margin-top:0;margin-bottom:10px;"><span class="card-sub">ገና የተጣጣ ዝርዝር የለም</span></div>`;
+
       openModal(`${br.name} — ${lot.grainName} (አጣጣ)`,
         `<div class="preview-box" style="margin-top:0;margin-bottom:10px;border-color:var(--accent);background:var(--accent-soft);">
           <div class="preview-row"><span><b>ያልተጣጣ ቀሪ መጠን:</b></span><b style="font-size:1rem;color:var(--accent);">${remQ.toFixed(2)} ${unitQLabel()}</b></div>
-          <div class="preview-row"><span>የተገዛበት ዋጋ / ኩ</span><b>${fmtETB(costQ)}</b></div>
+          <div class="preview-row"><span>ጠቅላላ የተወሰደ / የመግዣ ዋጋ</span><b>${(Number(lot.qtyKg||0)/100).toFixed(2)} ${unitQLabel()} · ${fmtETB(costQ)}/ኩ</b></div>
         </div>
+        ${splitsListHtml}
         <div class="form-grid">
-          <div class="field"><label>የሚጣጣ መጠን (ኩ)</label><input type="number" id="bs-qty" step="0.01" min="0.01" max="${remQ}" placeholder="መጠን (ኩ) — ከፍተኛ ${remQ.toFixed(2)}" oninput="updateBrokerSplitPreview('${brId}','${lotId}')" /></div>
+          <div class="field"><label>የሚጣጣ መጠን (ኩ — ከፍተኛ ${remQ.toFixed(2)})</label><input type="number" id="bs-qty" step="0.01" min="0.01" max="${remQ}" placeholder="መጠን (ኩ)" oninput="updateBrokerSplitPreview('${brId}','${lotId}')" /></div>
           <div class="field"><label>የተሸጠበት ዋጋ / ኩ</label><input type="number" id="bs-price" step="0.01" placeholder="ዋጋ / ኩ" oninput="updateBrokerSplitPreview('${brId}','${lotId}')" /></div>
         </div>
         <div id="bs-qty-error" class="preview-box" style="display:none;border-color:var(--danger);background:var(--danger-soft);color:var(--danger);font-weight:700;"></div>
@@ -795,7 +812,7 @@
       if(errEl){
         if(over){
           errEl.style.display='';
-          errEl.textContent=`ይሄን ያክል የለበትም! ያለበት ያልተጣጣ ቀሪ መጠን ${remQ.toFixed(2)} ${unitQLabel()} ብቻ ነው።`;
+          errEl.textContent=`የሚጣጣው መጠን ከቀሪው (${remQ.toFixed(2)} ${unitQLabel()}) መብለጥ የለበትም! ይሄን ያክል የለበትም።`;
         } else if(invalid){
           errEl.style.display='';
           errEl.textContent='እባክዎ ከ0 በላይ ትክክለኛ መጠን ያስገቡ።';
@@ -823,7 +840,7 @@
         return;
       }
       if(qtyQ>remQ+0.0001){
-        toast(`ይሄን ያክል የለበትም! ያለበት ያልተጣጣ ቀሪ መጠን ${remQ.toFixed(2)} ${unitQLabel()} ብቻ ነው።`);
+        toast(`የሚጣጣው መጠን ከቀሪው (${remQ.toFixed(2)} ${unitQLabel()}) መብለጥ የለበትም!`);
         return;
       }
       lot.splits=lot.splits||[];
@@ -1856,7 +1873,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.20.12"></script>
+  <script type="module" src="./firebase.js?v=2026.12.20.13"></script>
 
 <script>
 (function(){
@@ -2079,7 +2096,7 @@ function printSmartReport(){
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.20.12';
+  const APP_VERSION = '2026.12.20.13';
   window.SERTSE_APP_VERSION = APP_VERSION;
 
   if ('serviceWorker' in navigator) {
@@ -2367,7 +2384,7 @@ function printSmartReport(){
 
 
 <script>
-// === UNIFIED TRANSACTION LEDGER & INVENTORY REVERSAL/EDIT SYNC (v2026.12.20.12) ===
+// === UNIFIED TRANSACTION LEDGER & INVENTORY REVERSAL/EDIT SYNC (v2026.12.20.13) ===
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
@@ -2760,7 +2777,7 @@ function printSmartReport(){
 
 
 <script>
-// === FULL BUTTON-TO-DATABASE SAVE & PERSISTENT QUEUE GUARANTEE (v2026.12.20.12) ===
+// === FULL BUTTON-TO-DATABASE SAVE & PERSISTENT QUEUE GUARANTEE (v2026.12.20.13) ===
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
@@ -2893,7 +2910,7 @@ function printSmartReport(){
 
 
 <script>
-// === RECIPROCAL PURCHASE <-> INVENTORY SYNC & HISTORY (v2026.12.20.12) ===
+// === RECIPROCAL PURCHASE <-> INVENTORY SYNC & HISTORY (v2026.12.20.13) ===
 (function () {
   function syncGrainAndPurchase(grainId, purId) {
     if (typeof state === 'undefined') return;
@@ -2992,7 +3009,7 @@ function printSmartReport(){
 
 
 <script>
-// === BROKER STATEMENT PRINT PREVIEW & POS ROLE-BASED P/L DISPLAY (v2026.12.20.12) ===
+// === BROKER STATEMENT PRINT PREVIEW & POS ROLE-BASED P/L DISPLAY (v2026.12.20.13) ===
 (function () {
   window.buildBrokerStatementHtml = function(brId) {
     const br = (state.brokers || []).find(b => b.id === brId);
@@ -3044,7 +3061,7 @@ function printSmartReport(){
     openPrintPreviewModal(html, 'የደላላ ሂሳብ ፕሪቪው (Broker Statement Preview)', false);
   };
 
-  // POS Role-Based Profit/Loss Preview (v2026.12.20.12):
+  // POS Role-Based Profit/Loss Preview (v2026.12.20.13):
   // - Assistant: ONLY when selling below expected sell price (sellPriceQ), show red loss vs expected sell price
   // - Owner: show profit/loss directly against purchase cost (buyPriceQ)
   const origUpdateSalePreview = window.updateSalePreview;
