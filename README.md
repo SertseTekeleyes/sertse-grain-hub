@@ -1,13 +1,15 @@
-# Sertse Grain Trading Hub — Clean Hosting Package
+# Sertse Grain Trading Hub — Updated Deploy Package (v2026.12.20.1)
 
-This package fixes the browser history / stale cache issue for deployed clients:
+## What Was Fixed
+1. **Real Firestore Delete Sync (`firebase.js`)**:
+   - Added `delete_doc` handling inside `FirebaseSyncBridge.pushOp` so deleting sales, purchases, grains, baltina batches, returns, credits, brokers, or assistants actually deletes the Firestore document via `batch.delete(...)`.
+   - Snapshot pushes skip tombstoned IDs (`deletedIds`) so deleted items never reappear on other devices.
+2. **Duplicate Wrapper Fix (`index.html`)**:
+   - Removed the broken duplicate `wrapConfirmDelete('deleteCreditAccount', null, ...)` line so credit account deletion queues the right collection (`customerCredits` or `supplierCredits`).
+3. **Cache Busting (`firebase.json` + `?v=2026.12.20.1`)**:
+   - `index.html` and `firebase.js` are served with `no-cache`, and the module import version is bumped to `2026.12.20.1`.
 
-1. **No-Cache HTML & Firebase Bridge (`firebase.json`)**:
-   - `index.html` and `firebase.js` are served with `no-cache` so browsers always fetch the latest entry point.
-   - Versioned module import (`./firebase.js?v=2026.12.19.1`) avoids stale JS caching.
-2. **Legacy Cache Cleanup**:
-   - Unregisters any stale Service Workers and clears old Cache Storage entries on load without wiping user data (`grain_trade_hub_v3` / Firestore).
-3. **Deploy**:
-   ```bash
-   firebase deploy --only hosting
-   ```
+## Deploy
+```bash
+firebase deploy --only hosting
+```

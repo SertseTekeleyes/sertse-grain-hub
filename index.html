@@ -1593,7 +1593,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.19.2"></script>
+  <script type="module" src="./firebase.js?v=2026.12.20.1"></script>
 
 <script>
 (function(){
@@ -1816,7 +1816,7 @@ function printSmartReport(){
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.19.2';
+  const APP_VERSION = '2026.12.20.1';
   window.SERTSE_APP_VERSION = APP_VERSION;
 
   if ('serviceWorker' in navigator) {
@@ -1856,8 +1856,8 @@ function printSmartReport(){
 
 
 <script>
-// Drop-in Delete Sync Patch for index.html (v2026.12.19.2)
-// Include this right before </body> (after ./firebase.js?v=2026.12.19.2)
+// Drop-in Delete Sync Patch for index.html (v2026.12.20.1)
+// Include this right before </body> (after ./firebase.js?v=2026.12.20.1)
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
@@ -1975,7 +1975,6 @@ function printSmartReport(){
   wrapConfirmDelete('deleteBaltinaBatch', 'baltinaBatches', (id) => id);
   wrapConfirmDelete('deleteInventoryGrain', 'grains', (id) => id);
   wrapConfirmDelete('permanentlyDeleteBroker', 'brokers', (id) => id);
-  wrapConfirmDelete('deleteCreditAccount', null, (kind, id) => id);
 
   // Special wrapper for deleteCreditAccount (collection depends on kind)
   const _origDelCredit = window.deleteCreditAccount;
