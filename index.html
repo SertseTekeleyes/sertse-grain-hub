@@ -1965,168 +1965,142 @@ function printSmartReport(){
 })();
 </script>
 
-</body> (after ./firebase.js?v=2026.12.20.2)
+
+<script>
+// === UNIFIED FIRESTORE SYNC FOR BROKERS, LOTS, DEPOSITS, CYCLES, NOTES & CREDITS ===
 (function () {
-  const COLS = [
-    'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
-    'customerCredits', 'supplierCredits', 'brokers', 'logs', 'assistants'
-  ];
-
-  function ensureDeletedIds() {
-    if (!state.deletedIds || typeof state.deletedIds !== 'object') {
-      state.deletedIds = {};
-    }
-    for (const c of COLS) {
-      if (!state.deletedIds[c] || typeof state.deletedIds[c] !== 'object') {
-        state.deletedIds[c] = {};
-      }
-    }
-    return state.deletedIds;
-  }
-
-  function queueDeleteDoc(col, docId) {
-    if (!col || !docId) return;
-    const idStr = String(docId);
-    const delMap = ensureDeletedIds();
-    delMap[col][idStr] = new Date().toISOString();
-
+  function syncDoc(col, docObj) {
+    if (!docObj || !docObj.id) return;
+    const txId = `upsert-${col}-${docObj.id}-${Date.now()}`;
     state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
-    const txId = `del-${col}-${idStr}-${Date.now()}`;
     state.syncQueue.push({
-      type: 'delete_doc',
+      type: 'upsert_doc',
       col,
-      docId: idStr,
+      docId: String(docObj.id),
+      doc: JSON.parse(JSON.stringify(docObj)),
       txId,
       clientTimestamp: new Date().toISOString(),
       attempts: 0
     });
     state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
     saveState();
-
     if (navigator.onLine && typeof window.syncWithBackend === 'function') {
       window.syncWithBackend();
     }
   }
 
-  window.queueDeleteDoc = queueDeleteDoc;
-
-  // Override mergeCollection via applyFirebaseSnapshot / applyFirebaseCollection
-  function mergeCollectionFixed(col, remoteRows) {
-    if (!Array.isArray(remoteRows)) return;
-    const delMap = ensureDeletedIds()[col] || {};
-    const pendingIds = new Set(
-      (state.syncQueue || [])
-        .filter(op => op && op.type === 'sale_ledger' && col === 'sales' && op.saleId)
-        .map(op => String(op.saleId))
-    );
-    const localPending = (Array.isArray(state[col]) ? state[col] : []).filter(
-      r => r && r.id && !delMap[String(r.id)] && (pendingIds.has(String(r.id)) || r.syncStatus === 'pending')
-    );
-
-    const map = new Map();
-    for (const r of remoteRows) {
-      if (!r || !r.id) continue;
-      const key = String(r.id);
-      if (delMap[key]) continue; // Tombstone wins: never resurrect deleted docs
-      map.set(key, r);
-    }
-    for (const lp of localPending) {
-      const key = String(lp.id);
-      if (!delMap[key]) map.set(key, lp);
-    }
-    state[col] = Array.from(map.values());
+  function syncBrokerById(brId) {
+    const br = (state.brokers || []).find(b => b.id === brId);
+    if (br) syncDoc('brokers', br);
   }
 
-  window.applyFirebaseSnapshot = function (data) {
-    if (!data || typeof data !== 'object') return;
-    for (const col of COLS) {
-      if (Array.isArray(data[col])) mergeCollectionFixed(col, data[col]);
-    }
-    if (typeof reconcileAllGrainStocks === 'function') reconcileAllGrainStocks();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    if (typeof renderAll === 'function') renderAll();
-  };
-
-  window.applyFirebaseCollection = function (col, rows) {
-    if (!COLS.includes(col)) return;
-    mergeCollectionFixed(col, rows);
-    if (typeof reconcileAllGrainStocks === 'function') reconcileAllGrainStocks();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    if (typeof renderAll === 'function') renderAll();
-  };
-
-  // Helper to wrap delete functions that use openDeleteConfirmModal
-  function wrapConfirmDelete(fnName, col, getIdFn) {
+  // Wrap broker mutations so every add/edit/split/deposit/settle/archive/note syncs to Firestore
+  const wrapAfter = (fnName, getBrokerId) => {
     const orig = window[fnName];
     if (typeof orig !== 'function') return;
     window[fnName] = function (...args) {
-      const targetId = getIdFn(...args);
+      const res = orig.apply(this, args);
+      const id = typeof getBrokerId === 'function' ? getBrokerId(...args) : args[0];
+      if (id) syncBrokerById(id);
+      else if (typeof selectedBrokerId !== 'undefined' && selectedBrokerId) syncBrokerById(selectedBrokerId);
+      return res;
+    };
+  };
+
+  wrapAfter('saveNewBroker', () => selectedBrokerId);
+  wrapAfter('saveBrokerEdits', (brId) => brId);
+  wrapAfter('activateBroker', (brId) => brId);
+  wrapAfter('saveBrokerLot', (brId) => brId);
+  wrapAfter('saveBrokerSplit', (brId) => brId);
+  wrapAfter('saveBrokerLotEdits', (brId) => brId);
+  wrapAfter('saveBrokerDeposit', (brId) => brId);
+  wrapAfter('saveBrokerDepositEdits', (brId) => brId);
+  wrapAfter('deleteBrokerDeposit', (brId) => brId);
+  wrapAfter('applySettleBrokerProfit', (brId) => brId);
+  wrapAfter('archiveBrokerCycle', (brId) => brId);
+  wrapAfter('revertBrokerArchivedCycle', (brId) => brId);
+  wrapAfter('applyBrokerNote', () => selectedBrokerId);
+
+  // Also sync broker inactive toggle
+  const origDeleteBroker = window.deleteBroker;
+  if (typeof origDeleteBroker === 'function') {
+    window.deleteBroker = function (brId) {
       const origOpen = window.openDeleteConfirmModal;
       window.openDeleteConfirmModal = function (opts) {
         const origConfirm = opts.onConfirm;
         opts.onConfirm = function () {
           if (typeof origConfirm === 'function') origConfirm();
-          if (targetId) queueDeleteDoc(col, targetId);
+          syncBrokerById(brId);
         };
         return origOpen.call(this, opts);
       };
-      try {
-        return orig.apply(this, args);
-      } finally {
-        window.openDeleteConfirmModal = origOpen;
-      }
+      try { return origDeleteBroker.call(this, brId); }
+      finally { window.openDeleteConfirmModal = origOpen; }
     };
   }
 
-  wrapConfirmDelete('deleteSale', 'sales', (id) => id);
-  wrapConfirmDelete('deletePurchase', 'purchases', (id) => id);
-  wrapConfirmDelete('deleteBaltinaBatch', 'baltinaBatches', (id) => id);
-  wrapConfirmDelete('deleteInventoryGrain', 'grains', (id) => id);
-  wrapConfirmDelete('permanentlyDeleteBroker', 'brokers', (id) => id);
-  wrapConfirmDelete('deleteCreditAccount', null, (kind, id) => id);
+  // Also sync broker lot delete
+  const origDeleteBrokerLot = window.deleteBrokerLot;
+  if (typeof origDeleteBrokerLot === 'function') {
+    window.deleteBrokerLot = function (brId, lotId) {
+      const origOpen = window.openDeleteConfirmModal;
+      window.openDeleteConfirmModal = function (opts) {
+        const origConfirm = opts.onConfirm;
+        opts.onConfirm = function () {
+          if (typeof origConfirm === 'function') origConfirm();
+          syncBrokerById(brId);
+        };
+        return origOpen.call(this, opts);
+      };
+      try { return origDeleteBrokerLot.call(this, brId, lotId); }
+      finally { window.openDeleteConfirmModal = origOpen; }
+    };
+  }
 
-  // Special wrapper for deleteCreditAccount (collection depends on kind)
-  const _origDelCredit = window.deleteCreditAccount;
-  if (typeof _origDelCredit === 'function') {
-    window.deleteCreditAccount = function (kind, id) {
+  // Sync credit edits
+  const origSaveCreditEdits = window.saveCreditEdits;
+  if (typeof origSaveCreditEdits === 'function') {
+    window.saveCreditEdits = function (kind, id) {
+      const res = origSaveCreditEdits.call(this, kind, id);
       const col = kind === 'customer' ? 'customerCredits' : 'supplierCredits';
-      const origOpen = window.openDeleteConfirmModal;
-      window.openDeleteConfirmModal = function (opts) {
-        const origConfirm = opts.onConfirm;
-        opts.onConfirm = function () {
-          if (typeof origConfirm === 'function') origConfirm();
-          if (id) queueDeleteDoc(col, id);
-        };
-        return origOpen.call(this, opts);
-      };
-      try {
-        return _origDelCredit.call(this, kind, id);
-      } finally {
-        window.openDeleteConfirmModal = origOpen;
-      }
+      const acc = (state[col] || []).find(a => a.id === id);
+      if (acc) syncDoc(col, acc);
+      return res;
     };
   }
 
-  // Immediate deletes (no modal)
-  const _origDelReturn = window.deleteReturn;
-  if (typeof _origDelReturn === 'function') {
-    window.deleteReturn = function (id) {
-      const r = _origDelReturn.call(this, id);
-      queueDeleteDoc('returns', id);
-      return r;
+  // Sync baltina edits & new batches
+  const origSubmitBaltina = window.submitBaltinaBatch;
+  if (typeof origSubmitBaltina === 'function') {
+    window.submitBaltinaBatch = function (e) {
+      const res = origSubmitBaltina.call(this, e);
+      const latest = (state.baltinaBatches || [])[0];
+      if (latest) syncDoc('baltinaBatches', latest);
+      return res;
+    };
+  }
+  const origSaveBaltinaEdits = window.saveBaltinaEdits;
+  if (typeof origSaveBaltinaEdits === 'function') {
+    window.saveBaltinaEdits = function (batchId) {
+      const res = origSaveBaltinaEdits.call(this, batchId);
+      const b = (state.baltinaBatches || []).find(x => x.id === batchId);
+      if (b) syncDoc('baltinaBatches', b);
+      return res;
     };
   }
 
-  const _origDelAsst = window.deleteFirebaseAssistant;
-  if (typeof _origDelAsst === 'function') {
-    window.deleteFirebaseAssistant = function (id) {
-      const r = _origDelAsst.call(this, id);
-      queueDeleteDoc('assistants', id);
-      return r;
+  // Sync returns
+  const origSubmitReturn = window.submitReturn;
+  if (typeof origSubmitReturn === 'function') {
+    window.submitReturn = function (e) {
+      const res = origSubmitReturn.call(this, e);
+      const latest = (state.returns || [])[0];
+      if (latest) syncDoc('returns', latest);
+      return res;
     };
   }
 })();
-
 </script>
+
 </body>
 </html>
