@@ -1,4 +1,4 @@
-// App version: 2026.12.20.18-verified
+// App version: 2026.12.20.19-verified
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
