@@ -1,4 +1,4 @@
-// App version: 2026.12.20.6
+// App version: 2026.12.20.7
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -201,6 +201,19 @@ window.FirebaseSyncBridge = {
         }
       }
       await batch.commit();
+      return { ok: true };
+    } else if (opType === "meta_sync") {
+      const payload = op?.payload || {};
+      await writeBatch(db).set(
+        doc(db, "hub_meta", "app_settings"),
+        {
+          ...payload,
+          ownerEmail: OWNER_EMAIL,
+          actor,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      ).commit();
       return { ok: true };
     } else {
       const payload = op?.payload || (typeof window.state !== "undefined" ? window.state : null);

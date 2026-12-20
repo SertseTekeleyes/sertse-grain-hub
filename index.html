@@ -1628,7 +1628,7 @@ function printSmartReport(){
 </script>
 
 
-  <script type="module" src="./firebase.js?v=2026.12.20.6"></script>
+  <script type="module" src="./firebase.js?v=2026.12.20.7"></script>
 
 <script>
 (function(){
@@ -1851,7 +1851,7 @@ function printSmartReport(){
 
 <script>
 (function(){
-  const APP_VERSION = '2026.12.20.6';
+  const APP_VERSION = '2026.12.20.7';
   window.SERTSE_APP_VERSION = APP_VERSION;
 
   if ('serviceWorker' in navigator) {
@@ -2139,7 +2139,7 @@ function printSmartReport(){
 
 
 <script>
-// === UNIFIED TRANSACTION LEDGER & INVENTORY REVERSAL/EDIT SYNC (v2026.12.20.6) ===
+// === UNIFIED TRANSACTION LEDGER & INVENTORY REVERSAL/EDIT SYNC (v2026.12.20.7) ===
 (function () {
   const COLS = [
     'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
@@ -2527,6 +2527,139 @@ function printSmartReport(){
       return res;
     };
   }
+})();
+</script>
+
+
+<script>
+// === FULL BUTTON-TO-DATABASE SAVE & PERSISTENT QUEUE GUARANTEE (v2026.12.20.7) ===
+(function () {
+  const COLS = [
+    'grains', 'purchases', 'sales', 'baltinaBatches', 'returns',
+    'customerCredits', 'supplierCredits', 'brokers', 'logs', 'assistants'
+  ];
+
+  function queueUpsert(col, docObj) {
+    if (!docObj || !docObj.id || typeof state === 'undefined') return;
+    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+    const docId = String(docObj.id);
+    const txId = `upsert-${col}-${docId}-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+    // Replace any older queued upsert for the same col+docId so latest state wins
+    state.syncQueue = state.syncQueue.filter(op => !(op && op.type === 'upsert_doc' && op.col === col && String(op.docId) === docId));
+    state.syncQueue.push({
+      type: 'upsert_doc',
+      col,
+      docId,
+      doc: JSON.parse(JSON.stringify(docObj)),
+      txId,
+      clientTimestamp: new Date().toISOString(),
+      attempts: 0
+    });
+    state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
+    saveState();
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      if (typeof window.flushSyncQueue === 'function') window.flushSyncQueue(false);
+      else if (typeof window.syncWithBackend === 'function') window.syncWithBackend();
+    }
+  }
+
+  function queueMetaSnapshot(reason) {
+    if (typeof state === 'undefined') return;
+    state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+    const txId = `meta-${Date.now()}`;
+    state.syncQueue = state.syncQueue.filter(op => !(op && op.type === 'meta_sync'));
+    state.syncQueue.push({
+      type: 'meta_sync',
+      txId,
+      reason: reason || 'settings_update',
+      clientTimestamp: new Date().toISOString(),
+      payload: {
+        ownerPin: state.ownerPin,
+        assistantPin: state.assistantPin,
+        assistantPrefs: state.assistantPrefs,
+        firebaseProjectId: state.firebaseProjectId,
+        syncEndpoint: state.syncEndpoint,
+        banks: state.banks,
+        categories: state.categories
+      },
+      attempts: 0
+    });
+    state.pendingSync = { queuedAt: new Date().toISOString(), count: state.syncQueue.length };
+    saveState();
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      if (typeof window.flushSyncQueue === 'function') window.flushSyncQueue(false);
+    }
+  }
+
+  // Ensure saveNewInventoryGrain always syncs the newly created grain to Firestore
+  const origSaveNewInv = window.saveNewInventoryGrain;
+  if (typeof origSaveNewInv === 'function') {
+    window.saveNewInventoryGrain = function () {
+      const beforeIds = new Set((state.grains || []).map(g => g.id));
+      const res = origSaveNewInv.apply(this, arguments);
+      const created = (state.grains || []).find(g => !beforeIds.has(g.id)) || (state.grains || [])[state.grains.length - 1];
+      if (created) queueUpsert('grains', created);
+      return res;
+    };
+  }
+
+  // Ensure saveInventoryGrainEdits always syncs edited grain to Firestore
+  const origSaveInvEdits = window.saveInventoryGrainEdits;
+  if (typeof origSaveInvEdits === 'function') {
+    window.saveInventoryGrainEdits = function (grainId) {
+      const res = origSaveInvEdits.apply(this, arguments);
+      const g = (state.grains || []).find(x => x.id === grainId);
+      if (g) queueUpsert('grains', g);
+      return res;
+    };
+  }
+
+  // Ensure settings/PIN/assistant saves also queue to sync
+  ['saveFirebaseMeta', 'saveAssistantPrefs', 'saveNewOwnerPin'].forEach(fn => {
+    const orig = window[fn];
+    if (typeof orig !== 'function') return;
+    window[fn] = function () {
+      const res = orig.apply(this, arguments);
+      queueMetaSnapshot(fn);
+      return res;
+    };
+  });
+
+  const origSaveAsst = window.saveFirebaseAssistant;
+  if (typeof origSaveAsst === 'function') {
+    window.saveFirebaseAssistant = function (e) {
+      const res = origSaveAsst.apply(this, arguments);
+      (state.assistants || []).forEach(a => queueUpsert('assistants', a));
+      return res;
+    };
+  }
+
+  // Ensure reconcileAllGrainStocks(true) pushes any changed grain stock to Firestore
+  const origReconcile = window.reconcileAllGrainStocks;
+  if (typeof origReconcile === 'function') {
+    window.reconcileAllGrainStocks = function (syncChanged) {
+      const prevMap = new Map((state.grains || []).map(g => [g.id, Number(g.stockKg || 0)]));
+      const res = origReconcile.apply(this, arguments);
+      if (syncChanged) {
+        (state.grains || []).forEach(g => {
+          const prev = prevMap.get(g.id);
+          if (prev === undefined || Math.abs(prev - Number(g.stockKg || 0)) > 0.001) {
+            queueUpsert('grains', g);
+          }
+        });
+      }
+      return res;
+    };
+  }
+
+  // On refresh / auth ready: if there are still queued items in syncQueue, flush them
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      if (Array.isArray(state.syncQueue) && state.syncQueue.length && navigator.onLine && typeof window.flushSyncQueue === 'function') {
+        window.flushSyncQueue(false);
+      }
+    }, 1200);
+  });
 })();
 </script>
 
