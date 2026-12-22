@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return isSignedIn()
+        && request.auth.token.email == "sertsetekeleyes@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
+    // Admin/Settings metadata & assistant accounts: Owner only
+    match /hub_meta/{docId} {
+      allow read, write: if isOwner();
+    }
+    match /assistants/{docId} {
+      allow read, write: if isOwner();
+    }
+    match /logs/{docId} {
+      allow read, delete: if isOwner();
+      allow create, update: if isSignedIn();
+    }
+
+    // Operational business collections: signed-in users can read/create/update; only Owner can delete
+    match /{collectionName}/{docId} {
+      allow read, create, update: if isSignedIn()
+        && collectionName in [
+          "grains", "purchases", "sales", "baltinaBatches",
+          "returns", "customerCredits", "supplierCredits",
+          "oldCredits", "brokers", "sync_ops"
+        ];
+      allow delete: if isOwner()
+        && collectionName in [
+          "grains", "purchases", "sales", "baltinaBatches",
+          "returns", "customerCredits", "supplierCredits",
+          "oldCredits", "brokers", "sync_ops"
+        ];
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

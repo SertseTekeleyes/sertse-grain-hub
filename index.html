@@ -589,6 +589,15 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function unitQLabel(){return currentLang==='am'?'ኩ':'Q';}
     function fmtQ(kg){return `${(Number(kg||0)/100).toFixed(2)} ${unitQLabel()}`;}
     function fmtETB(n){const v=Number(n||0);return `${v<0?'-':''}${Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} ${currentLang==='am'?'ብር':'ETB'}`;}
+
+    async function hashSecret(str){
+      const data = new TextEncoder().encode(String(str || ''));
+      if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+        const buf = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+      }
+      return String(str || '');
+    }
     function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
     function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('show'),2600);}
 
@@ -869,9 +878,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.22.26-fixed'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.22.28-secured'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.22.26-fixed');
+      url.searchParams.set('v', '2026.12.22.28-secured');
       window.location.replace(url.toString());
     }
 
@@ -2011,6 +2020,11 @@ function executePreviewPrint() {
 
 function openReportsModal(){
   const today = todayISO();
+  window._rptPeriod = 'daily';
+  window._rptFrom = today;
+  window._rptTo = today;
+  window._rptTypes = { all: true, sales: true, purchases: true, brokers: true, credits: true, oldCredits: true, baltina: true, returns: true };
+
   openModal('📊 ሪፖርት ማውጫ (Smart Period Report)', `
     <div class="seg-bar" id="rpt-period-bar" style="margin-bottom:10px;">
       <button type="button" class="seg-btn active" data-rpt="daily" onclick="setReportPeriod('daily')">የዛሬ (Daily)</button>
@@ -2022,18 +2036,60 @@ function openReportsModal(){
     <div id="rpt-custom-range" class="custom-range-bar" style="display:none;margin-bottom:10px;">
       <div class="field"><label>ከ ቀን</label><div id="rpt-from-picker"></div></div>
       <div class="field"><label>እስከ ቀን</label><div id="rpt-to-picker"></div></div>
+      <button type="button" class="btn btn-sm btn-primary" onclick="renderReportPreview()">አመልክት</button>
+    </div>
+    <div class="preview-box" style="margin-top:0;margin-bottom:10px;padding:10px;">
+      <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;color:var(--ink);">የሪፖርት አይነት ይምረጡ:</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;" id="rpt-type-bar">
+        <button type="button" class="btn btn-sm btn-primary" data-rpt-type="all" onclick="toggleReportType('all')">📋 አጠቃላይ (ሁሉም)</button>
+        <button type="button" class="btn btn-sm btn-soft" data-rpt-type="sales" onclick="toggleReportType('sales')">🧾 ሽያጭ</button>
+        <button type="button" class="btn btn-sm btn-soft" data-rpt-type="purchases" onclick="toggleReportType('purchases')">🚚 ግዢ</button>
+        <button type="button" class="btn btn-sm btn-soft" data-rpt-type="brokers" onclick="toggleReportType('brokers')">🤝 ደላላ</button>
+        <button type="button" class="btn btn-sm btn-soft" data-rpt-type="credits" onclick="toggleReportType('credits')">📒 ዱቤ</button>
+        <button type="button" class="btn btn-sm btn-soft" data-rpt-type="oldCredits" onclick="toggleReportType('oldCredits')">🕰️ የድሮ ዱቤ</button>
+        <button type="button" class="btn btn-sm btn-soft" data-rpt-type="baltina" onclick="toggleReportType('baltina')">🍲 ባልትና</button>
+        <button type="button" class="btn btn-sm btn-soft" data-rpt-type="returns" onclick="toggleReportType('returns')">↩️ ተመላሽ</button>
+      </div>
     </div>
     <div id="rpt-preview-box" class="preview-box" style="max-height:340px;overflow-y:auto;"></div>
   `, `
-    <button type="button" class="btn" onclick="closeModal()">ዝጋ</button>
+    <button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button>
     <button type="button" class="btn btn-soft" onclick="openPrintPreviewModal(buildSmartReportHtml(), 'የሪፖርት እይታ (Report Preview)', false)">👁️ ፕሪቪው (Preview)</button>
-    <button type="button" class="btn btn-soft" onclick="downloadReportPdf()">📥 PDF አውርድ</button><button type="button" class="btn btn-primary" onclick="printSmartReport()">🖨️ ፕሪንት አድርግ (Compact)</button>
+    <button type="button" class="btn btn-soft" onclick="downloadReportPdf()">📥 PDF አውርድ</button>
+    <button type="button" class="btn btn-primary" onclick="printSmartReport()">🖨️ ፕሪንት አድርግ (Compact)</button>
   `);
-  window._rptPeriod = 'daily';
-  window._rptFrom = today;
-  window._rptTo = today;
   mountEthDatePicker('rpt-from-picker', 'rpt-from', today);
   mountEthDatePicker('rpt-to-picker', 'rpt-to', today);
+  renderReportTypeButtons();
+  renderReportPreview();
+}
+function renderReportTypeButtons(){
+  const t = window._rptTypes || { all: true };
+  document.querySelectorAll('#rpt-type-bar [data-rpt-type]').forEach(btn => {
+    const k = btn.dataset.rptType;
+    const isActive = k === 'all' ? !!t.all : (!t.all && !!t[k]);
+    btn.className = `btn btn-sm ${isActive ? 'btn-primary' : 'btn-soft'}`;
+  });
+}
+function toggleReportType(typeKey){
+  const keys = ['sales','purchases','brokers','credits','oldCredits','baltina','returns'];
+  if (!window._rptTypes) window._rptTypes = { all: true };
+  if (typeKey === 'all') {
+    window._rptTypes = { all: true, sales: true, purchases: true, brokers: true, credits: true, oldCredits: true, baltina: true, returns: true };
+  } else {
+    if (window._rptTypes.all) {
+      window._rptTypes = { all: false };
+      keys.forEach(k => { window._rptTypes[k] = (k === typeKey); });
+    } else {
+      window._rptTypes[typeKey] = !window._rptTypes[typeKey];
+      const anyOn = keys.some(k => !!window._rptTypes[k]);
+      const allOn = keys.every(k => !!window._rptTypes[k]);
+      if (!anyOn || allOn) {
+        window._rptTypes = { all: true, sales: true, purchases: true, brokers: true, credits: true, oldCredits: true, baltina: true, returns: true };
+      }
+    }
+  }
+  renderReportTypeButtons();
   renderReportPreview();
 }
 function setReportPeriod(p){
@@ -2046,7 +2102,7 @@ function setReportPeriod(p){
 function getReportRange(){
   const today = todayISO();
   const p = window._rptPeriod || 'daily';
-  if(p==='daily') return {from:today, to:today, label:'የዛሬ ሪፖርት (Daily)'};
+  if(p==='daily') return {from:today, to:today, label:'የዛሬ እንቅስቃሴ ሪፖርት'};
   if(p==='weekly') return {from:offsetDateISO(6), to:today, label:'ሳምንታዊ ሪፖርት (Weekly)'};
   if(p==='monthly') return {from:offsetDateISO(29), to:today, label:'ወርሃዊ ሪፖርት (Monthly)'};
   if(p==='yearly') return {from:offsetDateISO(364), to:today, label:'ዓመታዊ ሪፖርት (Yearly)'};
@@ -2057,20 +2113,41 @@ function getReportRange(){
 }
 function buildSmartReportHtml(){
   const rng = getReportRange();
+  const t = window._rptTypes || { all: true, sales: true, purchases: true, brokers: true, credits: true, oldCredits: true, baltina: true, returns: true };
+  const want = (k) => !!t.all || !!t[k];
   const inRange = (d)=>{const iso=normalizeDateISO(d||'');return iso && iso>=rng.from && iso<=rng.to;};
-  const sales = (state.sales||[]).filter(s=>inRange(s.date));
-  const purchases = (state.purchases||[]).filter(p=>inRange(p.date));
-  const returnsList = (state.returns||[]).filter(r=>inRange(r.date));
-  const baltina = (state.baltinaBatches||[]).filter(b=>inRange(b.date));
+
+  const sales = want('sales') ? (state.sales||[]).filter(s=>inRange(s.date)) : [];
+  const purchases = want('purchases') ? (state.purchases||[]).filter(p=>inRange(p.date)) : [];
+  const returnsList = want('returns') ? (state.returns||[]).filter(r=>inRange(r.date)) : [];
+  const baltina = want('baltina') ? (state.baltinaBatches||[]).filter(b=>inRange(b.date)) : [];
   const brokerRows = [];
-  (state.brokers||[]).forEach(br=>{
-    (br.lots||[]).forEach(l=>{
-      if(inRange(l.date)){
-        const pl=(l.splits||[]).reduce((ss,sp)=>ss+getBrokerSplitPL(l,sp),0);
-        brokerRows.push({brName:br.name, date:l.date, grain:l.grainName, qtyKg:l.qtyKg, pl});
+  if (want('brokers')) {
+    (state.brokers||[]).forEach(br=>{
+      (br.lots||[]).forEach(l=>{
+        if(inRange(l.date)){
+          const pl=(l.splits||[]).reduce((ss,sp)=>ss+getBrokerSplitPL(l,sp),0);
+          brokerRows.push({brName:br.name, date:l.date, grain:l.grainName, qtyKg:l.qtyKg, pl});
+        }
+      });
+    });
+  }
+  const creditRows = [];
+  if (want('credits')) {
+    (state.customerCredits||[]).forEach(a=>{
+      const items = (a.items||[]).filter(it=>inRange(it.date));
+      if (items.length) {
+        creditRows.push({ kind:'ደንበኛ', name:a.name, tot:creditAccountTotal(a), paid:Number(a.paid||0), rem:creditAccountRemaining(a), count:items.length });
       }
     });
-  });
+    (state.supplierCredits||[]).forEach(a=>{
+      const items = (a.items||[]).filter(it=>inRange(it.date));
+      if (items.length) {
+        creditRows.push({ kind:'አቅራቢ', name:a.name, tot:creditAccountTotal(a), paid:Number(a.paid||0), rem:creditAccountRemaining(a), count:items.length });
+      }
+    });
+  }
+  const oldCreditRows = want('oldCredits') ? (state.oldCredits||[]).filter(r=>inRange(r.date)) : [];
 
   const sections = [];
   if(sales.length){
@@ -2082,25 +2159,44 @@ function buildSmartReportHtml(){
     const pSum = purchases.reduce((a,b)=>a+Number(b.total||0),0);
     sections.push(`<div class="print-section"><div class="print-sec-title">ግዢ (${purchases.length}) — ድምር: ${fmtETB(pSum)}</div><table class="print-table"><thead><tr><th>ቀን</th><th>አቅራቢ</th><th>እህል</th><th>ቦታ</th><th>መጠን</th><th>ጠቅላላ</th></tr></thead><tbody>${purchases.map(p=>`<tr><td>${esc(formatEthiopianDate(p.date))}</td><td>${esc(p.supplier)}</td><td>${esc(p.grainName)}</td><td>${esc(p.origin||'--')}</td><td>${fmtQ(p.qtyKg)}</td><td>${fmtETB(p.total)}</td></tr>`).join('')}</tbody></table></div>`);
   }
+  if(brokerRows.length){
+    const bPl = brokerRows.reduce((a,b)=>a+Number(b.pl||0),0);
+    sections.push(`<div class="print-section"><div class="print-sec-title">ደላላ (${brokerRows.length}) — ት/ኪ: ${fmtETB(bPl)}</div><table class="print-table"><thead><tr><th>ቀን</th><th>ደላላ</th><th>እህል</th><th>መጠን</th><th>ት/ኪ</th></tr></thead><tbody>${brokerRows.map(x=>`<tr><td>${esc(formatEthiopianDate(x.date))}</td><td>${esc(x.brName)}</td><td>${esc(x.grain)}</td><td>${fmtQ(x.qtyKg)}</td><td>${fmtETB(x.pl)}</td></tr>`).join('')}</tbody></table></div>`);
+  }
+  if(creditRows.length){
+    const cRem = creditRows.reduce((a,b)=>a+Number(b.rem||0),0);
+    sections.push(`<div class="print-section"><div class="print-sec-title">ዱቤዎች (${creditRows.length}) — ቀሪ: ${fmtETB(cRem)}</div><table class="print-table"><thead><tr><th>አይነት</th><th>ስም</th><th>ጠቅላላ</th><th>የተከፈለ</th><th>ቀሪ</th></tr></thead><tbody>${creditRows.map(x=>`<tr><td>${esc(x.kind)}</td><td><b>${esc(x.name)}</b></td><td>${fmtETB(x.tot)}</td><td>${fmtETB(x.paid)}</td><td><b>${fmtETB(x.rem)}</b></td></tr>`).join('')}</tbody></table></div>`);
+  }
+  if(oldCreditRows.length){
+    const oTot = oldCreditRows.reduce((a,r)=>a+Number(r.total??(r.items||[]).reduce((ss,it)=>ss+Number(it.lineTotal||0),0)),0);
+    const oPaid = oldCreditRows.reduce((a,r)=>a+Number(r.paid||0),0);
+    const oRem = Math.max(0, oTot - oPaid);
+    sections.push(`<div class="print-section"><div class="print-sec-title">የድሮ ዱቤ (${oldCreditRows.length}) — ጠቅላላ: ${fmtETB(oTot)} · የተከፈለ: ${fmtETB(oPaid)} · ቀሪ: ${fmtETB(oRem)}</div><table class="print-table"><thead><tr><th>ቀን</th><th>አይነት</th><th>ስም</th><th>እህል ዝርዝር</th><th>ጠቅላላ</th><th>የተከፈለ</th><th>ቀሪ</th></tr></thead><tbody>${oldCreditRows.map(r=>{const tot=Number(r.total??(r.items||[]).reduce((ss,it)=>ss+Number(it.lineTotal||0),0));const pd=Number(r.paid||0);const rm=Math.max(0,tot-pd);const its=(r.items||[]).map(it=>`${esc(it.grainName)} ${Number(it.qtyQ||0).toFixed(2)}ኩ`).join(', ');return `<tr><td>${esc(formatEthiopianDate(r.date))}</td><td>${r.kind==='supplier'?'አቅራቢ':'ደንበኛ'}</td><td><b>${esc(r.name)}</b></td><td>${its||'--'}</td><td>${fmtETB(tot)}</td><td>${fmtETB(pd)}</td><td>${rm<=0.01?'✅ ሙሉ ለሙሉ ተከፍሏል':fmtETB(rm)}</td></tr>`;}).join('')}</tbody></table></div>`);
+  }
   if(baltina.length){
     sections.push(`<div class="print-section"><div class="print-sec-title">ባልትና (${baltina.length})</div><table class="print-table"><thead><tr><th>ቀን</th><th>ባች / ስም</th><th>ገባ/ወጣ</th><th>ወጪ</th><th>ገለባ</th><th>ማስታወሻ</th></tr></thead><tbody>${baltina.map(b=>`<tr><td>${esc(formatEthiopianDate(b.date))}</td><td><b>${esc(b.batchName||b.outputName)}</b> (${esc(b.rawGrainName)}→${esc(b.outputName)})</td><td>${fmtQ(b.rawKg)}/${fmtQ(b.outputKg)}</td><td>${fmtETB(baltinaExpenseSum(b.expenses))}</td><td>${fmtETB(b.huskRevenue||0)}</td><td>${esc(b.batchNote||'')}</td></tr>`).join('')}</tbody></table></div>`);
   }
   if(returnsList.length){
     sections.push(`<div class="print-section"><div class="print-sec-title">ተመላሽ (${returnsList.length})</div><table class="print-table"><thead><tr><th>ቀን</th><th>አይነት</th><th>እህል</th><th>መጠን</th><th>ብር</th></tr></thead><tbody>${returnsList.map(r=>`<tr><td>${esc(formatEthiopianDate(r.date))}</td><td>${r.kind==='sale_return'?'ሽያጭ':'ግዢ'}</td><td>${esc(r.grainName)}</td><td>${fmtQ(r.qtyKg)}</td><td>${fmtETB(r.amount)}</td></tr>`).join('')}</tbody></table></div>`);
   }
-  if(brokerRows.length){
-    const bPl = brokerRows.reduce((a,b)=>a+Number(b.pl||0),0);
-    sections.push(`<div class="print-section"><div class="print-sec-title">ደላላ (${brokerRows.length}) — ት/ኪ: ${fmtETB(bPl)}</div><table class="print-table"><thead><tr><th>ቀን</th><th>ደላላ</th><th>እህል</th><th>መጠን</th><th>ት/ኪ</th></tr></thead><tbody>${brokerRows.map(x=>`<tr><td>${esc(formatEthiopianDate(x.date))}</td><td>${esc(x.brName)}</td><td>${esc(x.grain)}</td><td>${fmtQ(x.qtyKg)}</td><td>${fmtETB(x.pl)}</td></tr>`).join('')}</tbody></table></div>`);
-  }
 
-  const headerHtml = buildPrintBrandHeader(rng.label, `ከ ${formatEthiopianDate(rng.from)} እስከ ${formatEthiopianDate(rng.to)}`);
+  const activeNames = t.all ? 'አጠቃላይ (ሁሉም)' : [
+    t.sales?'ሽያጭ':'', t.purchases?'ግዢ':'', t.brokers?'ደላላ':'', t.credits?'ዱቤ':'', t.oldCredits?'የድሮ ዱቤ':'', t.baltina?'ባልትና':'', t.returns?'ተመላሽ':''
+  ].filter(Boolean).join(' + ');
+
+  const headerHtml = buildPrintBrandHeader(`${rng.label} — ${activeNames}`, `ከ ${formatEthiopianDate(rng.from)} እስከ ${formatEthiopianDate(rng.to)}`);
   if(!sections.length){
-    return headerHtml + `<div class="preview-box" style="text-align:center;color:var(--muted);">በዚህ የቀን ክልል ምንም እንቅስቃሴ (ሽያጭ፣ ግዢ፣ ባልትና፣ ተመላሽ ወይም ደላላ) አልተመዘገበም።</div>`;
+    return headerHtml + `<div class="preview-box" style="text-align:center;color:var(--muted);">በዚህ የቀን ክልል እና በተመረጠው አይነት ምንም እንቅስቃሴ አልተመዘገበም።</div>`;
   }
   const salesTotal = sales.reduce((a,b)=>a+Number(b.total||0),0);
   const purTotal = purchases.reduce((a,b)=>a+Number(b.total||0),0);
   const plTotal = sales.reduce((a,b)=>a+Number(b.realizedPL||0),0);
-  const strip = `<div class="print-summary-strip"><span><b>ሽያጭ:</b> ${fmtETB(salesTotal)}</span><span><b>ግዢ:</b> ${fmtETB(purTotal)}</span><span><b>ት/ኪ:</b> ${fmtETB(plTotal)}</span></div>`;
+  const stripParts = [];
+  if (want('sales') && sales.length) stripParts.push(`<span><b>ሽያጭ:</b> ${fmtETB(salesTotal)}</span>`);
+  if (want('purchases') && purchases.length) stripParts.push(`<span><b>ግዢ:</b> ${fmtETB(purTotal)}</span>`);
+  if (want('sales') && sales.length) stripParts.push(`<span><b>ት/ኪ:</b> ${fmtETB(plTotal)}</span>`);
+  if (want('brokers') && brokerRows.length) stripParts.push(`<span><b>ደላላ ት/ኪ:</b> ${fmtETB(brokerRows.reduce((a,b)=>a+Number(b.pl||0),0))}</span>`);
+  const strip = stripParts.length ? `<div class="print-summary-strip">${stripParts.join('')}</div>` : '';
   return headerHtml + strip + sections.join('');
 }
 function renderReportPreview(){
@@ -2249,8 +2345,8 @@ function printSmartReport(){
     if (pill) pill.textContent = 'ኮድ ተልኳል';
     if (hint) {
       hint.innerHTML = firebaseSent
-        ? `✅ ወደ <b>${esc(email)}</b> የFirebase Reset ኢሜይል ተልኳል። (የማረጋገጫ ኮድ: <b>${code}</b>)`
-        : `ℹ️ የማረጋገጫ ኮድ ወደ <b>${esc(email)}</b> ተዘጋጅቷል (Offline/Demo ኮድ: <b>${code}</b>)።`;
+        ? `✅ ወደ <b>${esc(email)}</b> የFirebase Reset ኢሜይል ተልኳል። ኢሜይልዎን ያረጋግጡ።`
+        : `ℹ️ የይለፍ ቃል መቀየሪያ ኢሜይል ለመላክ እባክዎ በኢንተርኔት እና በFirebase Auth ይገናኙ።`;
     }
     toast(`የReset ቁጥር ወደ ${email} ተልኳል`);
   };
@@ -2361,6 +2457,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.22.26-fixed"></script>
+<script type="module" src="./firebase.js?v=2026.12.22.28-secured"></script>
 </body>
 </html>
