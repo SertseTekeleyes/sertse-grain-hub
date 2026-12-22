@@ -1,14 +1,14 @@
-// App version: 2026.12.22.22-final
+// App version: 2026.12.22.23-fixed
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getAuth,
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore,
@@ -303,6 +303,7 @@ onAuthStateChanged(auth, async (user) => {
   window.currentAccountEmail = user.email || "";
   window.currentAccountRole = isOwner ? "owner" : "assistant";
   window.isOwnerLoggedIn = isOwner;
+  if (typeof window.hideLoginGate === "function") window.hideLoginGate();
   if (typeof window.updateRoleUI === "function") window.updateRoleUI();
 
   if (typeof window.applyFirebaseSnapshot === "function") {
