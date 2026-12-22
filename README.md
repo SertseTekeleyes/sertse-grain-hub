@@ -1,11 +1,6 @@
-# Sertse Grain Trading Hub — Dedicated Old Credits Ledger (v2026.12.22.25-fixed)
+# Sertse Grain Trading Hub — Old Credit Settlement & Full Paid Status (v2026.12.22.26-fixed)
 
 ## What's New
-- Renamed the credit button strictly to **`➕ የድሮ ዱቤ`**.
-- **Separate `state.oldCredits` Storage & Table**: Added a dedicated **`🕰️ የድሮ ዱቤዎች መዝገብ`** section inside **📒 ዱቤዎች** and a separate `oldCredits` Firestore collection in `firebase.js`. Old credits never touch Inventory, Sales, Purchases, or new sales/purchase credit accounts.
-- **Multi-Item Old Credit Modal (`openOldCreditModal`)**:
-  - Adjustable Ethiopian date picker (`ቀን`).
-  - Add/remove multiple grain items (`+ እህል ጨምር`) with grain dropdown (plus custom input), quantity (`ብዛት (ኩ)`), and purchase price per quintal (`የተገዛበት ዋጋ / ኩ`).
-  - Live calculation of **ጠቅላላ**, **የተከፈለ**, and **ቀሪ ያልተከፈለ**.
-  - Dedicated **👁️ View/Print Preview**, **✏️ Edit**, and **🗑️ Delete** actions on every row.
-- **CSV Import**: Imported old credits are now saved directly into `oldCredits` as well.
+- Clarified the modal paid input label to **`አጠቃላይ የተከፈለ (ብር)`** so total payments can be entered directly.
+- Added **`💵 ክፈል`** settle action button on every unpaid **የድሮ ዱቤ** row (`openSettleOldCreditModal` + `applySettleOldCredit`), supporting partial payments or one-tap full settlement (**`✅ ሙሉውን ክፈል`**).
+- When remaining balance reaches `0`, the record is saved with `isSettled: true`, `settledDate`, highlighted as settled, and labeled **`✅ ሙሉ ለሙሉ ተከፍሏል`** in both the table and print preview.

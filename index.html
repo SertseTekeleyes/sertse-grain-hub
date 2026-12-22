@@ -869,9 +869,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.22.25-fixed'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.22.26-fixed'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.22.25-fixed');
+      url.searchParams.set('v', '2026.12.22.26-fixed');
       window.location.replace(url.toString());
     }
 
@@ -1361,7 +1361,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
           <div class="field"><label>ቀን</label><div id="oc-date-picker"></div></div>
           <div class="field"><label>ስም *</label><input id="oc-name" value="${esc(existing?.name||'')}" placeholder="የሰውየው ወይም የድርጅት ስም" required /></div>
           <div class="field"><label>ስልክ (አማራጭ)</label><input type="tel" id="oc-phone" value="${esc(existing?.phone||'')}" placeholder="09..." /></div>
-          <div class="field"><label>የተከፈለ (ብር)</label><input type="number" id="oc-paid" step="0.01" min="0" value="${Number(existing?.paid||0)>0?Number(existing.paid):0}" oninput="recalcOldCreditTotals()" /></div>
+          <div class="field"><label>አጠቃላይ የተከፈለ (ብር)</label><input type="number" id="oc-paid" step="0.01" min="0" value="${Number(existing?.paid||0)>0?Number(existing.paid):0}" oninput="recalcOldCreditTotals()" /></div>
           <div class="field"><label>ማስታወሻ (አማራጭ)</label><input id="oc-note" value="${esc(existing?.note||'')}" placeholder="ተጨማሪ ማስታወሻ..." /></div>
         </div>
         <div class="section-gap">
@@ -1403,7 +1403,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       if (editingOldCreditId) {
         const idx = state.oldCredits.findIndex(x => String(x.id) === String(editingOldCreditId));
         if (idx >= 0) {
-          rec = { ...state.oldCredits[idx], kind, date, name, phone, note, paid: Math.min(total, paid), total, items: cleanItems };
+          rec = { ...state.oldCredits[idx], kind, date, name, phone, note, paid: Math.min(total, paid), total, isSettled: (total - Math.min(total, paid)) <= 0.01, settledDate: ((total - Math.min(total, paid)) <= 0.01 ? (state.oldCredits[idx].settledDate || todayISO()) : null), items: cleanItems };
           state.oldCredits[idx] = rec;
         }
       }
@@ -1414,6 +1414,8 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
           kind, date, name, phone, note,
           paid: Math.min(total, paid),
           total,
+          isSettled: (total - Math.min(total, paid)) <= 0.01,
+          settledDate: (total - Math.min(total, paid)) <= 0.01 ? todayISO() : null,
           items: cleanItems
         };
         state.oldCredits.unshift(rec);
@@ -1428,6 +1430,57 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       flushSyncQueue(false);
       toast('የድሮ ዱቤ በተሳካ ሁኔታ ተቀምጧል');
     }
+    function openSettleOldCreditModal(id){
+      const rec = (state.oldCredits || []).find(x => String(x.id) === String(id));
+      if (!rec) { toast('የድሮ ዱቤው አልተገኘም'); return; }
+      const total = Number(rec.total ?? (rec.items || []).reduce((s, it) => s + Number(it.lineTotal || 0), 0));
+      const paid = Number(rec.paid || 0);
+      const rem = Math.max(0, total - paid);
+      if (rem <= 0.01) {
+        toast('ይህ የድሮ ዱቤ ሙሉ ለሙሉ ተከፍሏል');
+        return;
+      }
+      openModal(`💵 ክፍያ / ሴትል — ${rec.name}`,
+        `<div class="preview-box" style="margin-top:0;margin-bottom:12px;">
+          <div class="preview-row"><span>ጠቅላላ ሂሳብ</span><b>${fmtETB(total)}</b></div>
+          <div class="preview-row"><span>እስካሁን የተከፈለ</span><b style="color:var(--ok);">${fmtETB(paid)}</b></div>
+          <div class="preview-row" style="border-top:1px dashed var(--line);padding-top:6px;"><span><b>ቀሪ ያልተከፈለ</b></span><b style="color:var(--danger);font-size:1rem;">${fmtETB(rem)}</b></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>የክፍያ ቀን</label><div id="soc-date-picker"></div></div>
+          <div class="field"><label>አሁን የሚከፈል መጠን (ብር)</label><input type="number" id="soc-amount" step="0.01" min="0.01" max="${rem.toFixed(2)}" value="${rem.toFixed(2)}" /></div>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('soc-amount').value='${rem.toFixed(2)}'">✅ ሙሉውን ክፈል (${fmtETB(rem)})</button>
+        </div>`,
+        `<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="applySettleOldCredit('${rec.id}')">💵 ክፍያ መዝግብ</button>`
+      );
+      mountEthDatePicker('soc-date-picker', 'soc-date', todayISO());
+    }
+    function applySettleOldCredit(id){
+      const rec = (state.oldCredits || []).find(x => String(x.id) === String(id));
+      if (!rec) return;
+      const total = Number(rec.total ?? (rec.items || []).reduce((s, it) => s + Number(it.lineTotal || 0), 0));
+      const paid = Number(rec.paid || 0);
+      const rem = Math.max(0, total - paid);
+      const payAmt = Math.min(rem, Math.max(0, Number(document.getElementById('soc-amount')?.value || 0)));
+      const payDate = readEthDatePicker('soc-date', todayISO());
+      if (payAmt <= 0) { toast('እባክዎ ከ0 በላይ የክፍያ መጠን ያስገቡ'); return; }
+      rec.paid = Number((paid + payAmt).toFixed(2));
+      rec.payments = Array.isArray(rec.payments) ? rec.payments : [];
+      rec.payments.push({ date: payDate, amount: Number(payAmt.toFixed(2)) });
+      const newRem = Math.max(0, total - rec.paid);
+      rec.isSettled = newRem <= 0.01;
+      rec.settledDate = rec.isSettled ? payDate : null;
+      queueUpsert('oldCredits', rec, true);
+      addLog('old_credit', `የድሮ ዱቤ ክፍያ (${rec.name}): ${fmtETB(payAmt)} — ${rec.isSettled ? 'ሙሉ ለሙሉ ተከፍሏል' : 'ቀሪ: ' + fmtETB(newRem)}`);
+      saveState();
+      closeModal();
+      renderAll();
+      flushSyncQueue(false);
+      toast(rec.isSettled ? 'ሙሉ ለሙሉ ተከፍሏል ✅' : `ክፍያ ተመዝግቧል — ቀሪ: ${fmtETB(newRem)}`);
+    }
+
     function previewOldCredit(id){
       const rec = (state.oldCredits || []).find(x => String(x.id) === String(id));
       if (!rec) { toast('የድሮ ዱቤው አልተገኘም'); return; }
@@ -1442,7 +1495,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
           <span><b>ስልክ:</b> ${esc(rec.phone || '--')}</span>
           <span><b>ጠቅላላ:</b> ${fmtETB(total)}</span>
           <span><b>የተከፈለ:</b> ${fmtETB(paid)}</span>
-          <span><b>ቀሪ:</b> ${fmtETB(rem)}</span>
+          <span><b>ቀሪ:</b> ${rem <= 0.01 ? '✅ ሙሉ ለሙሉ ተከፍሏል' : fmtETB(rem)}</span>
         </div>
         ${rec.note ? `<div class="card-sub" style="margin-bottom:6px;">📝 ${esc(rec.note)}</div>` : ''}
         <div class="print-section"><table class="print-table"><thead><tr><th>#</th><th>የእህል አይነት</th><th>ብዛት</th><th>ዋጋ / ኩ</th><th>ጠቅላላ</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5">--</td></tr>'}</tbody></table></div>`;
@@ -1488,16 +1541,19 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         const paid = Number(r.paid || 0);
         const rem = Math.max(0, tot - paid);
         const itemsSummary = (r.items || []).map(it => `<span class="split-chip">${esc(it.grainName)} ${Number(it.qtyQ || 0).toFixed(2)}ኩ</span>`).join(' ');
-        return `<tr>
+        const isFullyPaid = rem <= 0.01;
+        const settleBtnHtml = isFullyPaid ? '' : `<button type="button" class="btn btn-sm btn-primary" title="ክፍያ / ሴትል" onclick="openSettleOldCreditModal('${r.id}')">💵 ክፈል</button>`;
+        return `<tr class="${isFullyPaid ? 'settled-row' : ''}">
           <td>${esc(formatEthiopianDate(r.date))}</td>
           <td>${r.kind==='supplier'?'አቅራቢ':'ደንበኛ'}</td>
           <td><b>${esc(r.name)}</b><div class="card-sub" style="font-size:0.72rem;">የድሮ ዱቤ</div></td>
           <td>${itemsSummary || '--'}</td>
           <td><b>${fmtETB(tot)}</b></td>
           <td style="color:var(--ok);font-weight:700;">${fmtETB(paid)}</td>
-          <td style="color:${rem>0.01?'var(--danger)':'var(--ok)'};font-weight:700;">${fmtETB(rem)}</td>
-          <td><span class="badge ${rem<=0.01?'b-ok':'b-danger'}">${rem<=0.01?'ተከፍሏል':'ቀሪ'}</span></td>
+          <td style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;">${fmtETB(rem)}</td>
+          <td><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?'✅ ሙሉ ለሙሉ ተከፍሏል':'ቀሪ'}</span></td>
           <td style="white-space:nowrap;">
+            ${settleBtnHtml}
             <button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው" onclick="previewOldCredit('${r.id}')">👁️</button>
             ${renderOwnerActions(`openOldCreditModal('${r.id}')`, `deleteOldCredit('${r.id}')`)}
           </td>
@@ -2305,6 +2361,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.22.25-fixed"></script>
+<script type="module" src="./firebase.js?v=2026.12.22.26-fixed"></script>
 </body>
 </html>
