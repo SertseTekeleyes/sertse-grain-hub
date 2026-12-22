@@ -1,6 +1,11 @@
-# Sertse Grain Trading Hub — Clean Audited Release (v2026.12.20.20-verified)
+# Sertse Grain Trading Hub — Opening Credits & CSV Import (v2026.12.22.22-final)
 
-## What was fixed
-- Restored the missing `window.previewArchivedBrokerCycle` function so clicking the **`👁️`** preview button on **የተወራረደ ታሪክ** rows opens the full print preview modal properly.
-- Audited all `onclick` handlers and verified zero duplicate function definitions in `index.html`.
-- Kept only the 4 clean production files: `index.html`, `firebase.js`, `firebase.json`, `README.md`.
+## Included Files
+- `index.html` — Consolidated single-script application
+- `firebase.js` — Firebase v10 Auth, Firestore sync & password reset bridge
+- `firebase.json` — Firebase Hosting configuration
+- `README.md` — Release notes
+
+## What's New in v2026.12.22.22
+- Added **`➕ አዲስ ዱቤ መዝግብ`** directly inside **📒 ዱቤዎች** so opening/old debts (customer or supplier) can be entered without touching Inventory, Sales, or Purchases.
+- Added **`📥 CSV አስገባ`** inside **📒 ዱቤዎች** with a downloadable CSV template (`sertse_credits_template.csv`) to bulk-import existing credits from Excel/CSV.
