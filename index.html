@@ -512,8 +512,9 @@
         <div class="card-title">ባክአፕ እና ዳታ አስተዳደር</div>
         <div class="card-sub">ሙሉ ዳታውን በJSON አውርደው ያስቀምጡ፣ ይመልሱ ወይም ሽያጭ/ግዢ በCSV ያውርዱ።</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-          <button type="button" class="btn btn-primary" onclick="downloadExcel()">📥 JSON ባክአፕ አውርድ</button>
-          <label class="btn btn-soft" style="cursor:pointer;">📤 JSON ባክአፕ አስገባ<input type="file" accept=".json,application/json" style="display:none;" onchange="importJsonBackup(event)" /></label>
+          <button type="button" class="btn btn-primary" onclick="downloadExcel()">📊 ሙሉ Excel (CSV) ባክአፕ</button>
+          <button type="button" class="btn btn-soft" onclick="downloadJsonBackup()">📥 JSON ባክአፕ አውርድ</button>
+          <label class="btn btn-soft" style="cursor:pointer;">📤 ሙሉ ባክአፕ አስገባ (JSON / Excel CSV)<input type="file" accept=".json,.csv,application/json,text/csv" style="display:none;" onchange="importUnifiedBackup(event)" /></label>
           <button type="button" class="btn" onclick="exportSalesCSV()">📊 ሽያጭ CSV</button>
           <button type="button" class="btn" onclick="exportPurchasesCSV()">📊 ግዢ CSV</button>
         </div>
@@ -642,7 +643,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function hasAssistantPerm(key){if(isOwnerLoggedIn||currentAccountRole==='owner')return true;if(currentAccountRole!=='assistant')return false;const rec=getActiveAssistantRecord();return Boolean(rec?.permissions?.[key]);}
     function canAssistantEdit(){return isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('edit'));}
 
-    const AuthAdapter={async signIn(role,email,secret){if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signIn==='function'){try{const r=await Promise.race([Promise.resolve(window.FirebaseAuthBridge.signIn(role,email,secret)),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),5000))]);if(r&&r.ok)return r;}catch{}}const ownerPin=String(state.ownerPin||'1234');const assistantPin=String(state.assistantPin||'0000');if(role==='owner'&&secret===ownerPin)return{ok:true,role:'owner',email:email||'sertsetekeleyes@gmail.com'};if(role==='assistant'){const cleanEmail=String(email||'').trim().toLowerCase();const matched=(state.assistants||[]).find(a=>(!cleanEmail||String(a.email||'').trim().toLowerCase()===cleanEmail)&&String(a.password||'')===String(secret||''));if(matched)return{ok:true,role:'assistant',email:matched.email,assistantId:matched.id,permissions:{...defaultAssistantPerms(),...(matched.permissions||{})}};if(secret===assistantPin)return{ok:true,role:'assistant',email:email||'assistant@sertse.local',assistantId:null,permissions:defaultAssistantPerms()};}return{ok:false,error:'የተሳሳተ አካውንት ወይም PIN ነው'};}};
+    const AuthAdapter={async signIn(role,email,secret){const cleanSecret=String(secret||'');const cleanEmail=String(email||'').trim().toLowerCase();if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signIn==='function'){try{const r=await Promise.race([Promise.resolve(window.FirebaseAuthBridge.signIn(role,email,cleanSecret)),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),5000))]);if(r&&r.ok)return r;}catch{}}const secretHash=await hashSecret(cleanSecret);const ownerPin=String(state.ownerPin||'1234');const ownerHash=String(state.ownerPinHash||'');const assistantPin=String(state.assistantPin||'0000');const assistantHash=String(state.assistantPinHash||'');const ownerMatch=ownerHash?(secretHash===ownerHash):(cleanSecret===ownerPin);if(role==='owner'&&ownerMatch){if(!ownerHash&&cleanSecret)state.ownerPinHash=secretHash;return{ok:true,role:'owner',email:cleanEmail||'sertsetekeleyes@gmail.com'};}if(role==='assistant'){const matched=(state.assistants||[]).find(a=>{const emailOk=!cleanEmail||String(a.email||'').trim().toLowerCase()===cleanEmail;const passOk=a.passwordHash?(secretHash===a.passwordHash):(String(a.password||'')===cleanSecret);return emailOk&&passOk;});if(matched){if(!matched.passwordHash&&cleanSecret)matched.passwordHash=secretHash;return{ok:true,role:'assistant',email:matched.email,assistantId:matched.id,permissions:{...defaultAssistantPerms(),...(matched.permissions||{})}};};const asstMatch=assistantHash?(secretHash===assistantHash):(cleanSecret===assistantPin);if(asstMatch){if(!assistantHash&&cleanSecret)state.assistantPinHash=secretHash;return{ok:true,role:'assistant',email:cleanEmail||'assistant@sertse.local',assistantId:null,permissions:defaultAssistantPerms()};}}return{ok:false,error:'የተሳሳተ አካውንት ወይም PIN ነው'};}};
 
     function updateRoleUI(){const chip=document.getElementById('role-chip-label');const pill=document.getElementById('settings-role-pill');const asstPanel=document.getElementById('assistant-settings-panel');const logsNav=document.getElementById('desktop-logs-nav-btn');if(chip)chip.textContent=currentAccountRole==='owner'?'ኦነር':currentAccountRole==='assistant'?'አሲስታንት':'ግባ';const canViewLogs=isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('logs'));if(logsNav)logsNav.style.display=canViewLogs?'':'none';if(currentView==='logs'&&!canViewLogs)switchView('dashboard');if(pill){const rec=getActiveAssistantRecord();const name=rec?.name||state.assistantPrefs?.name||'ረዳት';pill.textContent=currentAccountRole==='owner'?`🔓 ኦነር (${currentAccountEmail||'Owner'}) — ኤዲት ክፍት`:currentAccountRole==='assistant'?`👤 አሲስታንት (${name}) — ${canAssistantEdit()?'ኤዲት ተፈቅዷል':'ኤዲት ተቆልፏል'}`:'🔒 Guest';pill.className=`pill ${currentAccountRole==='owner'?'ok':''}`;}const mgr=document.getElementById('owner-assistant-manager-card');if(mgr)mgr.style.display=isOwnerLoggedIn?'':'none';if(asstPanel){asstPanel.style.display=currentAccountRole==='assistant'?'':'none';const ni=document.getElementById('asst-name-input');const us=document.getElementById('asst-unit-pref');if(ni)ni.value=state.assistantPrefs?.name||'ረዳት';if(us)us.value=state.assistantPrefs?.defaultUnit||'quintal';}const fb=document.getElementById('fb-project-id');const ep=document.getElementById('sync-endpoint-input');if(fb&&document.activeElement!==fb)fb.value=state.firebaseProjectId||'';if(ep&&document.activeElement!==ep)ep.value=state.syncEndpoint||'/api/grain-state';
       const tabMap={pos:'sales',purchases:'purchases',returns:'returns',baltina:'baltina',inventory:'inventory',credits:'credits',brokers:'brokers',logs:'logs',settings:'settings'};
@@ -665,7 +666,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function hideLoginGate(){const g=document.getElementById('login-gate');if(g)g.classList.add('hidden');} window.hideLoginGate=hideLoginGate;
     async function submitGateLogin(e){e.preventDefault();const role=document.getElementById('gate-role')?.value||'owner';const email=(document.getElementById('gate-email')?.value||'').trim();const pin=(document.getElementById('gate-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){const err=document.getElementById('gate-login-error');err.textContent=res?.error||'የተሳሳተ አካውንት ወይም PIN ነው';err.classList.add('show');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';hideLoginGate();updateRoleUI();renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
     function openChangeOwnerPinModal(){if(!isOwnerLoggedIn){switchView('settings');toast('መጀመሪያ በኦነር አካውንት ይግቡ');return;}openModal('🔑 የPIN ቅንብር',`<div class="form-grid"><div class="field"><label>አዲስ የኦነር PIN</label><input type="password" id="new-owner-pin" maxlength="12" value="${esc(state.ownerPin||'1234')}" /></div><div class="field"><label>አዲስ የአሲስታንት PIN</label><input type="password" id="new-assistant-pin" maxlength="12" value="${esc(state.assistantPin||'0000')}" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveNewOwnerPin()">አስቀምጥ</button>`);}
-    function saveNewOwnerPin(){const o=document.getElementById('new-owner-pin')?.value.trim();const a=document.getElementById('new-assistant-pin')?.value.trim();if(o.length<4||a.length<4){toast('PIN ቢያንስ 4 ቁምፊ መሆን አለበት');return;}state.ownerPin=o;state.assistantPin=a;queueMetaSync('pin_change');closeModal();toast('PIN ተቀይሯል');}
+    function saveNewOwnerPin(){const o=document.getElementById('new-owner-pin')?.value.trim();const a=document.getElementById('new-assistant-pin')?.value.trim();if(o.length<4||a.length<4){toast('PIN ቢያንስ 4 ቁምፊ መሆን አለበት');return;}state.ownerPin=o;state.assistantPin=a;(async()=>{state.ownerPinHash=await hashSecret(o);state.assistantPinHash=await hashSecret(a);saveState();})();queueMetaSync('pin_change');closeModal();toast('PIN ተቀይሯል');}
     function renderOwnerActions(editCall,deleteCall){const canEdit=canAssistantEdit();const canDel=isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('delete'));if(!canEdit&&!canDel)return `<button type="button" class="btn btn-sm" onclick="switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');">🔒 ፍቃድ የለም</button>`;return `${canEdit?`<button type="button" class="btn btn-sm btn-soft" onclick="${editCall}">✏️</button>`:''} ${canDel?`<button type="button" class="btn btn-sm btn-danger" onclick="${deleteCall}">🗑️</button>`:''}`.trim();}
 
     const HUB_COLS = ['grains','purchases','sales','baltinaBatches','returns','customerCredits','supplierCredits','oldCredits','brokers','logs','assistants'];
@@ -851,14 +852,14 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     window.applyFirebaseSnapshot = function(data){
       if (!data || typeof data !== 'object') return;
       HUB_COLS.forEach(col => { if (Array.isArray(data[col])) mergeRemoteCollection(col, data[col]); });
-      reconcileAllGrainStocks(false);
+      reconcileAllGrainStocks(true);
       saveState();
       renderAll();
     };
     window.applyFirebaseCollection = function(col, rows){
       if (!HUB_COLS.includes(col)) return;
       mergeRemoteCollection(col, rows);
-      reconcileAllGrainStocks(false);
+      reconcileAllGrainStocks(col==='grains');
       saveState();
       renderAll();
     };
@@ -878,9 +879,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.22.28-secured'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.22.33-grouped-inv'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.22.28-secured');
+      url.searchParams.set('v', '2026.12.22.33-grouped-inv');
       window.location.replace(url.toString());
     }
 
@@ -888,10 +889,58 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function onDepositBankSelectChange(sId,wId,iId){const sel=document.getElementById(sId),wrap=document.getElementById(wId),inp=document.getElementById(iId);if(!sel||!wrap)return;const c=sel.value==='__CUSTOM__';wrap.style.display=c?'':'none';if(c&&inp)inp.focus();}
     function resolveBankSelection(sId,iId){const v=document.getElementById(sId)?.value||'';if(v!=='__CUSTOM__')return v;const c=(document.getElementById(iId)?.value||'').trim();if(!c)return '';if(!state.banks.includes(c))state.banks.unshift(c);return c;}
 
+    function normalizeGrainKey(name){return String(name||'').trim().toLowerCase().replace(/\s+/g,' ');}
+    function findGrainByName(name){const k=normalizeGrainKey(name);if(!k)return null;return (state.grains||[]).find(g=>normalizeGrainKey(g.name)===k)||null;}
     function matchesGrain(g,id,name){return !!g&&((id&&g.id===id)||(name&&g.name===name));}
     function getGrainLedgerTotalsKg(grain){if(!grain)return{purchasedKg:0,soldKg:0,brokerKg:0,baltinaRawKg:0,baltinaOutKg:0,retDeltaKg:0,ledgerKg:0};const purchasedKg=(state.purchases||[]).filter(p=>matchesGrain(grain,p.grainId,p.grainName)).reduce((s,p)=>s+Number(p.qtyKg||(Number(p.qtyQ||0)*100)||0),0);const soldKg=(state.sales||[]).filter(s=>matchesGrain(grain,s.grainId,s.grainName)).reduce((s,x)=>s+Number(x.qtyKg||0),0);let brokerKg=0;(state.brokers||[]).forEach(br=>{(br.lots||[]).forEach(l=>{if(matchesGrain(grain,l.grainId,l.grainName))brokerKg+=Number(l.qtyKg||0);});(br.archivedCycles||[]).forEach(c=>(c.lots||[]).forEach(l=>{if(matchesGrain(grain,l.grainId,l.grainName))brokerKg+=Number(l.qtyKg||0);}));});const baltinaRawKg=(state.baltinaBatches||[]).filter(b=>matchesGrain(grain,b.rawGrainId,b.rawGrainName)).reduce((s,b)=>s+Number(b.rawKg||0),0);const baltinaOutKg=(state.baltinaBatches||[]).filter(b=>grain.name===b.outputName).reduce((s,b)=>s+Number(b.outputKg||0),0);const retDeltaKg=(state.returns||[]).reduce((s,r)=>matchesGrain(grain,r.grainId,r.grainName)?s+(r.kind==='sale_return'?Number(r.qtyKg||0):-Number(r.qtyKg||0)):s,0);return{purchasedKg,soldKg,brokerKg,baltinaRawKg,baltinaOutKg,retDeltaKg,ledgerKg:purchasedKg-soldKg-brokerKg-baltinaRawKg+baltinaOutKg+retDeltaKg};}
     function getGrainAvailableStockKg(grain){if(!grain)return 0;const{ledgerKg}=getGrainLedgerTotalsKg(grain);if(grain.stockAdjustmentKg===undefined||grain.stockAdjustmentKg===null)grain.stockAdjustmentKg=Math.max(0,Number(grain.stockKg||0)-ledgerKg);return Math.max(0,Number(grain.stockAdjustmentKg||0)+ledgerKg);}
-    function reconcileAllGrainStocks(syncChanged){(state.grains||[]).forEach(g=>{const prev=Number(g.stockKg||0);const next=getGrainAvailableStockKg(g);g.stockKg=next;if(syncChanged&&Math.abs(prev-next)>0.001)queueUpsert('grains',g,true);});}
+    function deduplicateGrainsInState(syncRemote){
+      if(!Array.isArray(state.grains)||state.grains.length<2)return;
+      const byKey=new Map();
+      const dupIds=[];
+      state.grains.forEach(g=>{
+        const k=`${normalizeGrainKey(g.name)}||${normalizeGrainKey(g.origin||'')}`;
+        if(!k)return;
+        if(!byKey.has(k)){byKey.set(k,g);}
+        else{
+          const primary=byKey.get(k);
+          primary.stockAdjustmentKg=Number(primary.stockAdjustmentKg||0)+Number(g.stockAdjustmentKg||0);
+          if(Number(g.buyPriceQ||0)>0)primary.buyPriceQ=Number(g.buyPriceQ);
+          if(Number(g.sellPriceQ||0)>0)primary.sellPriceQ=Number(g.sellPriceQ);
+          if(!primary.origin&&g.origin)primary.origin=g.origin;
+          dupIds.push({oldId:g.id,newId:primary.id,primary});
+        }
+      });
+      if(dupIds.length){
+        const idMap=new Map(dupIds.map(d=>[d.oldId,d.newId]));
+        const remap=(arr,field)=>{(arr||[]).forEach(x=>{if(x&&idMap.has(x[field]))x[field]=idMap.get(x[field]);});};
+        remap(state.sales,'grainId');
+        remap(state.purchases,'grainId');
+        remap(state.returns,'grainId');
+        remap(state.baltinaBatches,'rawGrainId');
+        (state.brokers||[]).forEach(br=>{remap(br.lots,'grainId');(br.archivedCycles||[]).forEach(c=>remap(c.lots,'grainId'));});
+        const keepIds=new Set(Array.from(byKey.values()).map(g=>g.id));
+        const mergedPrimaries=Array.from(byKey.values()).filter(g=>dupIds.some(d=>d.newId===g.id));
+        state.grains=state.grains.filter(g=>keepIds.has(g.id));
+        if(syncRemote){
+          dupIds.forEach(d=>{if(typeof queueDeleteDoc==='function')queueDeleteDoc('grains',d.oldId,true);});
+          mergedPrimaries.forEach(p=>{if(typeof queueUpsert==='function')queueUpsert('grains',p,true);});
+          if(typeof saveState==='function')saveState();
+          if(typeof navigator==='undefined'||navigator.onLine){
+            if(typeof flushSyncQueue==='function')flushSyncQueue(false);
+          }
+        }
+      }
+    }
+    function reconcileAllGrainStocks(syncChanged){
+      deduplicateGrainsInState(Boolean(syncChanged));
+      (state.grains||[]).forEach(g=>{
+        const prev=Number(g.stockKg||0);
+        const next=getGrainAvailableStockKg(g);
+        g.stockKg=next;
+        if(syncChanged&&Math.abs(prev-next)>0.001)queueUpsert('grains',g,true);
+      });
+    }
     function getBrokerColor(idOrIdx){if(typeof idOrIdx==='number')return BROKER_COLOR_PALETTE[Math.abs(idOrIdx)%BROKER_COLOR_PALETTE.length];const idx=(state.brokers||[]).findIndex(b=>b.id===idOrIdx);return BROKER_COLOR_PALETTE[(idx>=0?idx:0)%BROKER_COLOR_PALETTE.length];}
     function getBrokerLotSettledKg(lot){return(lot.splits||[]).reduce((s,sp)=>s+Number(sp.qtyKg||0),0);}
     function getBrokerLotRemKg(lot){return Math.max(0,Number(lot.qtyKg||0)-getBrokerLotSettledKg(lot));}
@@ -910,6 +959,59 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function onBrokerChartFilterChange(val){brokerChartFilter=val||'all';renderBrokerProfitChart();}
     function getSalesRangeBounds(){if(chartRange==='all')return null;if(chartRange==='custom'){let from=normalizeDateISO(customSalesFrom)||offsetDateISO(14),to=normalizeDateISO(customSalesTo)||todayISO();if(from>to){const t=from;from=to;to=t;}return{from,to};}return{from:offsetDateISO((chartRange==='7d'?7:chartRange==='30d'?30:365)-1),to:todayISO()};}
     function filterByChartRange(items){const b=getSalesRangeBounds();if(!b)return items||[];return(items||[]).filter(x=>{const d=normalizeDateISO(x.date||x.ts||'');return d&&d>=b.from&&d<=b.to;});}
+    let _salesChartBars = [];
+    let _brokerChartBars = [];
+    let _chartTooltipEl = null;
+
+    function ensureChartTooltip(){
+      if (_chartTooltipEl) return _chartTooltipEl;
+      const el = document.createElement('div');
+      el.id = 'chart-hover-tooltip';
+      el.style.cssText = 'position:fixed;z-index:95;pointer-events:none;display:none;background:#1c241e;color:#fff;padding:8px 11px;border-radius:10px;font-size:0.78rem;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,0.28);max-width:260px;border:1px solid rgba(255,255,255,0.14);';
+      document.body.appendChild(el);
+      _chartTooltipEl = el;
+      return el;
+    }
+    function showChartTooltip(clientX, clientY, htmlText){
+      const tip = ensureChartTooltip();
+      tip.innerHTML = htmlText;
+      tip.style.display = 'block';
+      const pad = 12;
+      const rect = tip.getBoundingClientRect();
+      let left = clientX + pad;
+      let top = clientY - rect.height - 10;
+      if (left + rect.width > window.innerWidth - 8) left = Math.max(8, clientX - rect.width - pad);
+      if (top < 8) top = Math.min(window.innerHeight - rect.height - 8, clientY + 14);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    }
+    function hideChartTooltip(){
+      if (_chartTooltipEl) _chartTooltipEl.style.display = 'none';
+    }
+    function bindCanvasInteractions(canvasId, getBars, formatter){
+      const c = document.getElementById(canvasId);
+      if (!c || c.dataset.boundHover === '1') return;
+      c.dataset.boundHover = '1';
+      const handlePointer = (ev) => {
+        const pt = ev.touches && ev.touches[0] ? ev.touches[0] : ev;
+        const rect = c.getBoundingClientRect();
+        const x = pt.clientX - rect.left;
+        const y = pt.clientY - rect.top;
+        const bars = getBars();
+        const hit = bars.find(b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= 0 && y <= rect.height);
+        if (hit) {
+          showChartTooltip(pt.clientX, pt.clientY, formatter(hit));
+        } else {
+          hideChartTooltip();
+        }
+      };
+      c.addEventListener('mousemove', handlePointer);
+      c.addEventListener('mouseleave', hideChartTooltip);
+      c.addEventListener('click', handlePointer);
+      c.addEventListener('touchstart', handlePointer, { passive: true });
+      c.addEventListener('touchmove', handlePointer, { passive: true });
+    }
+
     function renderDashboardChart(){
       const c=document.getElementById('pl-canvas'),legendEl=document.getElementById('pl-chart-legend');
       if(!c)return;
@@ -918,9 +1020,10 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const fs=filterByChartRange(state.sales||[]),fp=filterByChartRange(state.purchases||[]);
       const sSum=fs.reduce((s,x)=>s+Number(x.total||0),0),pSum=fp.reduce((s,x)=>s+Number(x.total||0),0),plSum=fs.reduce((s,x)=>s+Number(x.realizedPL||0),0);
       const byDay=new Map();
-      const addVal=(arr,key)=>{(arr||[]).forEach(item=>{const d=normalizeDateISO(item.date||item.ts||todayISO())||todayISO();const cur=byDay.get(d)||{sales:0,purchases:0};cur[key]+=Number(item.total||0);byDay.set(d,cur);});};
+      const addVal=(arr,key)=>{(arr||[]).forEach(item=>{const d=normalizeDateISO(item.date||item.ts||todayISO())||todayISO();const cur=byDay.get(d)||{sales:0,purchases:0,salesCount:0,purCount:0,pl:0};cur[key]+=Number(item.total||0);if(key==='sales'){cur.salesCount++;cur.pl+=Number(item.realizedPL||0);}else{cur.purCount++;}byDay.set(d,cur);});};
       addVal(fs,'sales');addVal(fp,'purchases');
       const days=Array.from(byDay.keys()).sort();
+      _salesChartBars = [];
       if(!days.length){
         ctx.fillStyle='#5c665e';ctx.font='600 13px sans-serif';ctx.textAlign='center';
         ctx.fillText(currentLang==='en'?'No sales or purchase data in this range':'በዚህ ክልል የሽያጭ ወይም የግዢ ዳታ የለም',w/2,h/2);
@@ -942,12 +1045,16 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
           const sH=(v.sales/maxVal)*plotH;
           ctx.fillStyle='#b4691e';ctx.fillRect(xBase-barW-1,padT+plotH-pH,barW,pH);
           ctx.fillStyle='#1f5c3d';ctx.fillRect(xBase+1,padT+plotH-sH,barW,sH);
+          _salesChartBars.push({x:xBase-barW-2,w:barW*2+4,day:d,sales:v.sales,purchases:v.purchases,salesCount:v.salesCount,purCount:v.purCount,pl:v.pl});
           ctx.fillStyle='#5c665e';ctx.font='10px sans-serif';ctx.textAlign='center';
           const lbl=d.slice(5);
           if(days.length<=12||i%Math.ceil(days.length/8)===0)ctx.fillText(lbl,xBase,h-12);
         });
       }
-      if(legendEl)legendEl.innerHTML=`<span class="badge b-neutral">${fs.length} ሽያጭ / ${fp.length} ግዢ</span><span><i style="display:inline-block;width:10px;height:10px;background:#b4691e;border-radius:2px;"></i> ግዢ: <b>${fmtETB(pSum)}</b></span><span><i style="display:inline-block;width:10px;height:10px;background:#1f5c3d;border-radius:2px;"></i> ሽያጭ: <b>${fmtETB(sSum)}</b></span><span>ት/ኪ: <b>${fmtETB(plSum)}</b></span>`;
+      bindCanvasInteractions('pl-canvas', ()=>_salesChartBars, (b)=>`<div><b>📅 ${esc(formatEthiopianDate(b.day))}</b></div><div>ሽያጭ (${b.salesCount}): <b>${fmtETB(b.sales)}</b></div><div>ግዢ (${b.purCount}): <b>${fmtETB(b.purchases)}</b></div><div>ት/ኪ: <b>${fmtETB(b.pl)}</b></div>`);
+      const rngBounds = getSalesRangeBounds();
+      const rangeLbl = chartRange==='all' ? 'ሁሉም' : (rngBounds ? `${formatEthiopianDate(rngBounds.from)} - ${formatEthiopianDate(rngBounds.to)}` : chartRange);
+      if(legendEl)legendEl.innerHTML=`<span class="badge b-neutral">${esc(rangeLbl)} · ${fs.length} ሽያጭ / ${fp.length} ግዢ</span><span><i style="display:inline-block;width:10px;height:10px;background:#b4691e;border-radius:2px;"></i> ግዢ: <b>${fmtETB(pSum)}</b></span><span><i style="display:inline-block;width:10px;height:10px;background:#1f5c3d;border-radius:2px;"></i> ሽያጭ: <b>${fmtETB(sSum)}</b></span><span>ት/ኪ: <b>${fmtETB(plSum)}</b></span>`;
     }
     function renderExposureCanvas(custRem,suppRem){const c=document.getElementById('exposure-canvas');if(!c)return;const ctx=c.getContext('2d'),w=Math.max(240,Math.round(c.getBoundingClientRect().width||300)),h=130,dpr=Math.max(1,window.devicePixelRatio||1);c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const total=Math.max(1,custRem+suppRem),cx=72,cy=h/2;let start=-Math.PI/2;[[custRem,'#b4691e'],[suppRem,'#b83227']].forEach(([val,col])=>{const ang=(val/total)*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,48,start,start+ang);ctx.closePath();ctx.fillStyle=col;ctx.fill();start+=ang;});ctx.beginPath();ctx.arc(cx,cy,28,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle='#1e241f';ctx.font='bold 12px sans-serif';ctx.fillText(`ደንበኛ: ${fmtETB(custRem)}`,140,48);ctx.fillText(`አቅራቢ: ${fmtETB(suppRem)}`,140,74);}
     function renderBrokerProfitChart(){
@@ -960,6 +1067,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       if(totalBadge){totalBadge.className=`badge ${grandTotal>=0?'b-ok':'b-danger'}`;totalBadge.textContent=`ጠቅላላ: ${grandTotal>=0?'+':''}${fmtETB(grandTotal)}`;}
       const ctx=c.getContext('2d'),w=Math.max(300,Math.round(c.getBoundingClientRect().width||600)),h=250,dpr=Math.max(1,window.devicePixelRatio||1);
       c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+      _brokerChartBars = [];
       if(!rows.length){
         ctx.fillStyle='#5c665e';ctx.font='600 13px sans-serif';ctx.textAlign='center';
         ctx.fillText(currentLang==='en'?'No broker profit/loss data':'የደላላ ትርፍ/ኪሳራ ዳታ የለም',w/2,h/2);
@@ -976,11 +1084,14 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
           const y=val>=0?zeroY-barH:zeroY;
           ctx.fillStyle=val>=0?(r.color||'#1f5c3d'):'#b83227';
           ctx.fillRect(x,y,barW,Math.max(2,barH));
+          _brokerChartBars.push({x,w:barW,row:r});
           ctx.fillStyle='#1e241f';ctx.font='bold 10px sans-serif';ctx.textAlign='center';
           ctx.fillText(r.name.slice(0,12),x+barW/2,h-12);
         });
       }
+      bindCanvasInteractions('broker-pl-canvas', ()=>_brokerChartBars, (b)=>`<div><b>🤝 ${esc(b.row.name)}</b></div><div>ንቁ ዙር: <b>${fmtETB(b.row.activePL)}</b></div><div>የተዘጉ ዙሮች: <b>${fmtETB(b.row.archivedPL)}</b></div><div>ጠቅላላ ት/ኪ: <b>${fmtETB(b.row.totalPL)}</b></div>`);
       legendEl.innerHTML=rows.length?`<table><thead><tr><th>ደላላ</th><th>ሁኔታ</th><th>ንቁ ዙር ት/ኪ</th><th>የተዘጉ ዙሮች ት/ኪ</th><th>ጠቅላላ ት/ኪ</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="badge ${r.isInactive?'b-neutral':'b-ok'}">${r.isInactive?'ኢናክቲቭ':'አክቲቭ'}</span></td><td>${fmtETB(r.activePL)}</td><td>${fmtETB(r.archivedPL)}</td><td><span class="badge ${r.totalPL>=0?'b-ok':'b-danger'}">${fmtETB(r.totalPL)}</span></td></tr>`).join('')}</tbody></table>`:'';
+    }
     }
 
     function submitReturn(e){e.preventDefault();const g=state.grains.find(x=>x.id===document.getElementById('ret-grain').value);if(!g){toast('እህል ይምረጡ');return;}const kind=document.getElementById('ret-kind').value;const qtyKg=Math.max(1,Number(document.getElementById('ret-qty-q').value||0.01)*100);const priceQ=Math.max(0,Number(document.getElementById('ret-price-q').value||0));const party=(document.getElementById('ret-party').value||'').trim()||(kind==='sale_return'?'ደንበኛ':'አቅራቢ');const date=readEthDatePicker('ret-date',todayISO());const retRec={id:'R-'+Date.now().toString().slice(-5),date,kind,grainId:g.id,grainName:g.name,qtyKg,priceQ,amount:(qtyKg/100)*priceQ,party};state.returns.unshift(retRec);document.getElementById('return-form')?.reset();reconcileAllGrainStocks(true);queueUpsert('returns',retRec,true);syncGrainById(g.id,true);addLog('return',`${kind}: ${fmtQ(qtyKg)} ${g.name}`);saveState();renderAll();flushSyncQueue(false);toast('ተመላሽ ተመዝግቧል');}
@@ -989,7 +1100,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
 
     function baltinaExpenseSum(exp){const e=exp||{};return Number(e.wood||0)+Number(e.elec||0)+Number(e.labor||0)+Number(e.transport||0);}
     function updateBaltinaPreview(){const rawQ=Math.max(0,Number(document.getElementById('balt-raw-q')?.value||0)),outQ=Math.max(0,Number(document.getElementById('balt-out-q')?.value||0));const husk=Math.max(0,Number(document.getElementById('balt-husk-rev')?.value||0));const expSum=Number(document.getElementById('balt-exp-wood')?.value||0)+Number(document.getElementById('balt-exp-elec')?.value||0)+Number(document.getElementById('balt-exp-labor')?.value||0)+Number(document.getElementById('balt-exp-transport')?.value||0);const el=document.getElementById('balt-preview');if(el)el.innerHTML=`<div class="preview-row"><span>ብክነት</span><b>${Math.max(0,rawQ-outQ).toFixed(2)} ${unitQLabel()}</b></div><div class="preview-row"><span>ጠቅላላ ወጪ</span><b>${fmtETB(expSum)}</b></div><div class="preview-row"><span>ገለባ ገቢ</span><b>${fmtETB(husk)}</b></div>`;}
-    function submitBaltinaBatch(e){e.preventDefault();const rawGrain=state.grains.find(g=>g.id===document.getElementById('balt-raw-grain').value);if(!rawGrain){toast('ጥሬ እህል ይምረጡ');return;}const rawKg=Math.max(1,Number(document.getElementById('balt-raw-q').value||0)*100),outputName=(document.getElementById('balt-out-name').value||'ባልትና').trim(),outputKg=Math.max(1,Number(document.getElementById('balt-out-q').value||0)*100),outputPriceQ=Math.max(0,Number(document.getElementById('balt-out-price').value||0)),huskRevenue=Math.max(0,Number(document.getElementById('balt-husk-rev').value||0));const expenses={wood:Math.max(0,Number(document.getElementById('balt-exp-wood').value||0)),elec:Math.max(0,Number(document.getElementById('balt-exp-elec').value||0)),labor:Math.max(0,Number(document.getElementById('balt-exp-labor').value||0)),transport:Math.max(0,Number(document.getElementById('balt-exp-transport').value||0))};const date=readEthDatePicker('balt-date',todayISO());const batchName=(document.getElementById('balt-batch-name')?.value||'').trim()||outputName;const batchNote=(document.getElementById('balt-batch-note')?.value||'').trim();const bRec={id:'BB-'+Date.now().toString().slice(-5),batchName,batchNote,date,rawGrainId:rawGrain.id,rawGrainName:rawGrain.name,rawKg,outputName,outputKg,outputPriceQ,huskRevenue,expenses};state.baltinaBatches.unshift(bRec);let outGrain=state.grains.find(g=>g.name===outputName);if(!outGrain){outGrain={id:'g-'+Date.now().toString().slice(-5),name:outputName,origin:rawGrain.origin||'ባልትና',categoryId:'pulses',stockKg:0,stockAdjustmentKg:0,minStockKg:100,buyPriceQ:rawGrain.buyPriceQ||0,sellPriceQ:outputPriceQ||0,addedDate:date};state.grains.push(outGrain);}document.getElementById('baltina-form')?.reset();reconcileAllGrainStocks(true);queueUpsert('baltinaBatches',bRec,true);syncGrainById(rawGrain.id,true);syncGrainById(outGrain.id,true);addLog('baltina',`Batch ${outputName}`);saveState();renderAll();flushSyncQueue(false);toast('የባልትና ባች ተመዝግቧል');}
+    function submitBaltinaBatch(e){e.preventDefault();const rawGrain=state.grains.find(g=>g.id===document.getElementById('balt-raw-grain').value);if(!rawGrain){toast('ጥሬ እህል ይምረጡ');return;}const rawKg=Math.max(1,Number(document.getElementById('balt-raw-q').value||0)*100),outputName=(document.getElementById('balt-out-name').value||'ባልትና').trim(),outputKg=Math.max(1,Number(document.getElementById('balt-out-q').value||0)*100),outputPriceQ=Math.max(0,Number(document.getElementById('balt-out-price').value||0)),huskRevenue=Math.max(0,Number(document.getElementById('balt-husk-rev').value||0));const expenses={wood:Math.max(0,Number(document.getElementById('balt-exp-wood').value||0)),elec:Math.max(0,Number(document.getElementById('balt-exp-elec').value||0)),labor:Math.max(0,Number(document.getElementById('balt-exp-labor').value||0)),transport:Math.max(0,Number(document.getElementById('balt-exp-transport').value||0))};const date=readEthDatePicker('balt-date',todayISO());const batchName=(document.getElementById('balt-batch-name')?.value||'').trim()||outputName;const batchNote=(document.getElementById('balt-batch-note')?.value||'').trim();const bRec={id:'BB-'+Date.now().toString().slice(-5),batchName,batchNote,date,rawGrainId:rawGrain.id,rawGrainName:rawGrain.name,rawKg,outputName,outputKg,outputPriceQ,huskRevenue,expenses};state.baltinaBatches.unshift(bRec);let outGrain=findGrainByName(outputName);if(!outGrain){outGrain={id:'g-'+Date.now().toString().slice(-5),name:outputName,origin:rawGrain.origin||'ባልትና',categoryId:'pulses',stockKg:0,stockAdjustmentKg:0,minStockKg:100,buyPriceQ:rawGrain.buyPriceQ||0,sellPriceQ:outputPriceQ||0,addedDate:date};state.grains.push(outGrain);}document.getElementById('baltina-form')?.reset();reconcileAllGrainStocks(true);queueUpsert('baltinaBatches',bRec,true);syncGrainById(rawGrain.id,true);syncGrainById(outGrain.id,true);addLog('baltina',`Batch ${outputName}`);saveState();renderAll();flushSyncQueue(false);toast('የባልትና ባች ተመዝግቧል');}
     function renderBaltina(){const tbody=document.getElementById('baltina-tbody');if(!tbody)return;tbody.innerHTML=(state.baltinaBatches||[]).map(b=>{const exp=b.expenses||{};const bLabel=b.batchName?`<span class="badge b-wheat" style="margin-bottom:3px;">${esc(b.batchName)}</span><br>`:'';const bNote=b.batchNote?`<div class="card-sub" style="font-size:0.75rem;margin-top:2px;">📝 ${esc(b.batchNote)}</div>`:'';return `<tr><td>${esc(formatEthiopianDate(b.date))}</td><td>${bLabel}<b>${esc(b.rawGrainName)}</b> → <b>${esc(b.outputName)}</b>${bNote}</td><td>${fmtQ(b.rawKg)} / ${fmtQ(b.outputKg)}</td><td style="font-size:0.78rem;">እሳት: ${fmtETB(exp.wood||0)} · ኤሌ: ${fmtETB(exp.elec||0)}<br>ሰራተኛ: ${fmtETB(exp.labor||0)} · ትራንስ: ${fmtETB(exp.transport||0)}<br><b>ድምር: ${fmtETB(baltinaExpenseSum(exp))}</b></td><td>${fmtETB(b.huskRevenue||0)}</td><td style="white-space:nowrap;">${renderOwnerActions(`openEditBaltinaModal('${b.id}')`,`deleteBaltinaBatch('${b.id}')`)}</td></tr>`;}).join('')||'<tr><td colspan="6" class="card-sub">ምንም የባልትና ባች የለም</td></tr>';}
     function openEditBaltinaModal(batchId){if(!canAssistantEdit()){toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');return;}const b=state.baltinaBatches.find(x=>x.id===batchId);if(!b)return;const e=b.expenses||{};openModal(`ባች አርም — ${b.batchName||b.outputName}`,`<div class="form-grid"><div class="field"><label>ቀን</label><div id="eb-date-picker"></div></div><div class="field"><label>የባች ስም</label><input id="eb-batch-name" value="${esc(b.batchName||'')}" /></div><div class="field"><label>የውጤት ስም</label><input id="eb-out-name" value="${esc(b.outputName)}" /></div><div class="field"><label>የገባ (ኩ)</label><input type="number" id="eb-raw-q" step="0.01" value="${(b.rawKg/100).toFixed(2)}" /></div><div class="field"><label>የወጣ (ኩ)</label><input type="number" id="eb-out-q" step="0.01" value="${(b.outputKg/100).toFixed(2)}" /></div><div class="field"><label>ገለባ</label><input type="number" id="eb-husk" step="0.01" value="${b.huskRevenue||0}" /></div><div class="field"><label>እሳት</label><input type="number" id="eb-wood" step="0.01" value="${e.wood||0}" /></div><div class="field"><label>ኤሌክትሪክ</label><input type="number" id="eb-elec" step="0.01" value="${e.elec||0}" /></div><div class="field"><label>ሰራተኛ</label><input type="number" id="eb-labor" step="0.01" value="${e.labor||0}" /></div><div class="field"><label>ትራንስፖርት</label><input type="number" id="eb-transport" step="0.01" value="${e.transport||0}" /></div><div class="field" style="grid-column:1/-1;"><label>የባች ማስታወሻ</label><textarea id="eb-batch-note" rows="2">${esc(b.batchNote||'')}</textarea></div></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveBaltinaEdits('${batchId}')">አስቀምጥ</button>`);mountEthDatePicker('eb-date-picker','eb-date',b.date||todayISO());}
     function saveBaltinaEdits(batchId){const b=state.baltinaBatches.find(x=>x.id===batchId);if(!b)return;b.date=readEthDatePicker('eb-date',b.date||todayISO());b.batchName=(document.getElementById('eb-batch-name')?.value||b.outputName).trim();b.batchNote=(document.getElementById('eb-batch-note')?.value||'').trim();b.outputName=(document.getElementById('eb-out-name')?.value||b.outputName).trim();b.rawKg=Math.max(1,Number(document.getElementById('eb-raw-q')?.value||0.01)*100);b.outputKg=Math.max(1,Number(document.getElementById('eb-out-q')?.value||0.01)*100);b.huskRevenue=Math.max(0,Number(document.getElementById('eb-husk')?.value||0));b.expenses={wood:Number(document.getElementById('eb-wood')?.value||0),elec:Number(document.getElementById('eb-elec')?.value||0),labor:Number(document.getElementById('eb-labor')?.value||0),transport:Number(document.getElementById('eb-transport')?.value||0)};reconcileAllGrainStocks(true);queueUpsert('baltinaBatches',b,true);saveState();closeModal();renderAll();flushSyncQueue(false);}
@@ -1718,7 +1829,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       }
       if (pLbl) pLbl.textContent = pReq ? (currentLang==='en'?'Supplier Name * (Required)':'የአቅራቢ ስም * (ግዴታ)') : (currentLang==='en'?'Supplier Name':'የአቅራቢ ስም');
     }
-    function onSaleGrainChange(){const g=state.grains.find(x=>x.id===document.getElementById('sale-grain')?.value);if(g&&document.getElementById('sale-price')&&!document.getElementById('sale-price').value)document.getElementById('sale-price').value=Number(g.sellPriceQ||0);updateSalePreview();}
+    function onSaleGrainChange(){const g=state.grains.find(x=>x.id===document.getElementById('sale-grain')?.value);const priceInp=document.getElementById('sale-price');if(g&&priceInp){priceInp.value=Number(g.sellPriceQ||0);}updateSalePreview();}
     function onSalePayTypeChange(){const t=document.getElementById('sale-pay-type')?.value;const w=document.getElementById('sale-paid-wrap');if(w)w.style.display=t==='partial'?'':'none';updateCreditNameRequirements();updateSalePreview();}
     function updateSalePreview(){
       const g=(state.grains||[]).find(x=>x.id===document.getElementById('sale-grain')?.value);
@@ -1804,8 +1915,16 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       if(sel==='__NEW__'){
         const name=(document.getElementById('pur-new-name').value||'').trim();
         if(!name){toast('የእህል ስም ያስገቡ');return;}
-        g={id:'g-'+Date.now().toString().slice(-5),name,origin,categoryId:document.getElementById('pur-category')?.value||'teff',stockKg:qtyQ*100,stockAdjustmentKg:0,minStockKg:400,buyPriceQ:buyQ,sellPriceQ:sellQ,addedDate:date};
-        state.grains.push(g);
+        const existingG=(state.grains||[]).find(x=>normalizeGrainKey(x.name)===normalizeGrainKey(name)&&normalizeGrainKey(x.origin||'')===normalizeGrainKey(origin));
+        if(existingG){
+          g=existingG;
+          g.buyPriceQ=buyQ;
+          if(sellQ>0)g.sellPriceQ=sellQ;
+          if(origin)g.origin=origin;
+        } else {
+          g={id:'g-'+Date.now().toString().slice(-5),name,origin,categoryId:document.getElementById('pur-category')?.value||'teff',stockKg:qtyQ*100,stockAdjustmentKg:0,minStockKg:400,buyPriceQ:buyQ,sellPriceQ:sellQ,addedDate:date};
+          state.grains.push(g);
+        }
       } else {
         g=state.grains.find(x=>x.id===sel);
         if(!g)return;
@@ -1834,9 +1953,64 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function saveCategory(){const nameAm=(document.getElementById('cat-am')?.value||'').trim();if(!nameAm)return;state.categories.push({id:'cat-'+Date.now().toString().slice(-4),nameAm,nameEn:(document.getElementById('cat-en')?.value||'').trim()||nameAm});saveState();renderFormSelects();closeModal();}
 
     function renderDashboard(){const salesSum=state.sales.reduce((s,x)=>s+Number(x.total||0),0),purSum=state.purchases.reduce((s,x)=>s+Number(x.total||0),0),plSum=state.sales.reduce((s,x)=>s+Number(x.realizedPL||0),0),brokerPlSum=(state.brokers||[]).reduce((s,br)=>s+getBrokerAccountedPL(br).totalPL,0),custRem=state.customerCredits.reduce((s,a)=>s+creditAccountRemaining(a),0),suppRem=state.supplierCredits.reduce((s,a)=>s+creditAccountRemaining(a),0);document.getElementById('kpi-sales').textContent=fmtETB(salesSum);document.getElementById('kpi-purchases').textContent=fmtETB(purSum);document.getElementById('kpi-sales-count').textContent=`${state.sales.length} ሽያጮች`;const plEl=document.getElementById('kpi-pl');plEl.textContent=fmtETB(plSum);plEl.style.color=plSum>=0?'var(--ok)':'var(--danger)';const bplEl=document.getElementById('kpi-broker-pl');if(bplEl){bplEl.textContent=`${brokerPlSum>=0?'+':''}${fmtETB(brokerPlSum)}`;bplEl.style.color=brokerPlSum>=0?'var(--ok)':'var(--danger)';}document.getElementById('kpi-cust-credit').textContent=fmtETB(custRem);document.getElementById('kpi-cust-credit-sub').textContent=`${state.customerCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ንቁ`;document.getElementById('kpi-supp-credit').textContent=fmtETB(suppRem);document.getElementById('kpi-supp-credit-sub').textContent=`${state.supplierCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ንቁ`;document.getElementById('alerts-summary').innerHTML=`✅ ${state.grains.length} እህሎች · ${(state.baltinaBatches||[]).length} የባልትና ባቾች · ${(state.returns||[]).length} ተመላሽ · ${state.brokers.filter(b=>!b.isInactive).length} አክቲቭ ደላላዎች`;renderDashboardChart();renderBrokerProfitChart();renderExposureCanvas(custRem,suppRem);document.getElementById('exposure-donut').innerHTML=`<div class="preview-box" style="margin-top:0;"><div class="preview-row"><span>ጠቅላላ ዱቤ</span><b>${fmtETB(custRem+suppRem)}</b></div></div>`;document.getElementById('dash-recent-sales').innerHTML=(state.sales||[]).slice(0,6).map(s=>`<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(s.grainName)}</td><td>${fmtQ(s.qtyKg)}</td><td><b>${fmtETB(s.total)}</b></td><td style="color:${Number(s.realizedPL||0)>=0?'var(--ok)':'var(--danger)'};font-weight:700;">${fmtETB(s.realizedPL)}</td></tr>`).join('')||'<tr><td colspan="6">--</td></tr>';}
-    function renderInventory(){reconcileAllGrainStocks();document.getElementById('inventory-grid').innerHTML=state.grains.map(g=>{const t=getGrainLedgerTotalsKg(g);return `<div class="inv-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"><div><b>${esc(g.name)}</b> <span class="card-sub">${esc(g.origin||'')}</span></div><div style="white-space:nowrap;">${renderOwnerActions(`openEditInventoryGrainModal('${g.id}')`,`deleteInventoryGrain('${g.id}')`)}</div></div><div class="inv-metrics"><div>ክምችት: <b>${fmtQ(g.stockKg)}</b></div><div>ሽያጭ: <b>${fmtETB(g.sellPriceQ)}</b></div><div>ግዢ ዋጋ: <b>${fmtETB(g.buyPriceQ)}</b></div><div>ማስተካከያ: <b>${fmtQ(g.stockAdjustmentKg||0)}</b></div></div><div class="card-sub" style="font-size:0.74rem;">ግዢ: ${fmtQ(t.purchasedKg)} · ሽያጭ: ${fmtQ(t.soldKg)} · ደላላ: ${fmtQ(t.brokerKg)} · ባልትና: ${fmtQ(t.baltinaRawKg)}</div></div>`;}).join('')||'<div class="card-sub">በክምችት ምንም እህል የለም</div>';}
-    function openAddInventoryGrainModal(){if(!canAssistantEdit()){switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');return;}openModal('አዲስ እህል በክምችት ጨምር',`<div class="form-grid"><div class="field"><label>የእህል ስም</label><input id="ag-name" placeholder="ለምሳሌ ነጭ ጤፍ" required /></div><div class="field"><label>የመጣበት ቦታ</label><input id="ag-origin" placeholder="ቦታ" /></div><div class="field"><label>መነሻ ክምችት (ኩ)</label><input type="number" id="ag-stock-q" step="0.01" min="0" value="0" /></div><div class="field"><label>የመግዣ ዋጋ / ኩ</label><input type="number" id="ag-buy-q" step="0.01" min="0" value="0" /></div><div class="field"><label>የመሸጫ ዋጋ / ኩ</label><input type="number" id="ag-sell-q" step="0.01" min="0" value="0" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveNewInventoryGrain()">አስቀምጥ</button>`);}
-    function saveNewInventoryGrain(){const name=(document.getElementById('ag-name')?.value||'').trim();if(!name){toast('የእህል ስም ያስገቡ');return;}const initKg=Math.max(0,Number(document.getElementById('ag-stock-q')?.value||0)*100);const g={id:'g-'+Date.now().toString().slice(-5),name,origin:(document.getElementById('ag-origin')?.value||'').trim(),categoryId:'teff',stockKg:initKg,stockAdjustmentKg:initKg,minStockKg:400,buyPriceQ:Math.max(0,Number(document.getElementById('ag-buy-q')?.value||0)),sellPriceQ:Math.max(0,Number(document.getElementById('ag-sell-q')?.value||0)),addedDate:todayISO()};state.grains.push(g);reconcileAllGrainStocks(false);queueUpsert('grains',g);addLog('inventory',`Added grain ${name}`);saveState();closeModal();renderAll();toast('እህል በክምችት ተጨምሯል');}
+    function baseGrainGroupName(name){
+      const raw=String(name||'').trim();
+      if(!raw)return 'እህል';
+      const cleaned=raw.replace(/\s*[-–—(].*$/,'').trim();
+      const tokens=cleaned.split(/\s+/);
+      if(tokens.length>=2 && ['ነጭ','ቀይ','ጥቁር','ሰርገኛ','ቡናማ','ድብልቅ'].includes(tokens[0])){
+        return tokens.slice(1).join(' ');
+      }
+      return cleaned||raw;
+    }
+    function renderInventory(){
+      reconcileAllGrainStocks();
+      const grid=document.getElementById('inventory-grid');
+      if(!grid)return;
+      if(!state.grains||!state.grains.length){
+        grid.innerHTML='<div class="card-sub">በክምችት ምንም እህል የለም</div>';
+        return;
+      }
+      const groups=new Map();
+      state.grains.forEach(g=>{
+        const grpKey=normalizeGrainKey(baseGrainGroupName(g.name))||normalizeGrainKey(g.name)||g.id;
+        if(!groups.has(grpKey)){
+          groups.set(grpKey,{title:baseGrainGroupName(g.name)||g.name,items:[]});
+        }
+        groups.get(grpKey).items.push(g);
+      });
+      grid.style.gridTemplateColumns='repeat(auto-fit, minmax(340px, 1fr))';
+      grid.innerHTML=Array.from(groups.values()).map(grp=>{
+        const totalStockKg=grp.items.reduce((s,g)=>s+Number(g.stockKg||0),0);
+        const rowsHtml=grp.items.map(g=>{
+          const t=getGrainLedgerTotalsKg(g);
+          const originLbl=g.origin?esc(g.origin):'<span class="card-sub">ያልተገለጸ</span>';
+          return `<tr>
+            <td><b>${esc(g.name)}</b></td>
+            <td>${originLbl}</td>
+            <td><b>${fmtQ(g.stockKg)}</b></td>
+            <td>${fmtETB(g.buyPriceQ)}</td>
+            <td>${fmtETB(g.sellPriceQ)}</td>
+            <td class="card-sub" style="font-size:0.73rem;">ግ:${fmtQ(t.purchasedKg)} · ሽ:${fmtQ(t.soldKg)} · ደ:${fmtQ(t.brokerKg)}</td>
+            <td style="white-space:nowrap;">${renderOwnerActions(`openEditInventoryGrainModal('${g.id}')`,`deleteInventoryGrain('${g.id}')`)}</td>
+          </tr>`;
+        }).join('');
+        return `<div class="inv-card" style="gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div><span class="card-title" style="font-size:1.05rem;">🌾 ${esc(grp.title)}</span> <span class="badge b-neutral">${grp.items.length} ዝርዝር</span></div>
+            <span class="badge b-ok">ጠቅላላ ክምችት: ${fmtQ(totalStockKg)}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ዓይነት / ስም</th><th>ቦታ / ሀገር</th><th>ክምችት</th><th>ግዢ ዋጋ</th><th>ሽያጭ ዋጋ</th><th>እንቅስቃሴ</th><th>ድርጊት</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    function openAddInventoryGrainModal(){if(currentAccountRole==='assistant'&&!hasAssistantPerm('purchases')){toast('በግዢ ታብ ላይ ለመግባት ፐርሚሽን አልተሰጠዎትም');return;}switchView('purchases');const sel=document.getElementById('pur-grain');if(sel){sel.value='__NEW__';onPurGrainChange();}const inp=document.getElementById('pur-new-name');if(inp){inp.focus();inp.scrollIntoView({behavior:'smooth',block:'center'});}toast('አዲስ እህል ለመጨመር ወደ ግዢ ገጽ ተወስደዋል');}
+    function saveNewInventoryGrain(){const name=(document.getElementById('ag-name')?.value||'').trim();if(!name){toast('የእህል ስም ያስገቡ');return;}const initKg=Math.max(0,Number(document.getElementById('ag-stock-q')?.value||0)*100);const addOrig=(document.getElementById('ag-origin')?.value||'').trim();const existingInv=(state.grains||[]).find(x=>normalizeGrainKey(x.name)===normalizeGrainKey(name)&&normalizeGrainKey(x.origin||'')===normalizeGrainKey(addOrig));let g;const addBuyQ=Math.max(0,Number(document.getElementById('ag-buy-q')?.value||0));const addSellQ=Math.max(0,Number(document.getElementById('ag-sell-q')?.value||0));if(existingInv){g=existingInv;g.stockAdjustmentKg=Number(g.stockAdjustmentKg||0)+initKg;if(addBuyQ>0)g.buyPriceQ=addBuyQ;if(addSellQ>0)g.sellPriceQ=addSellQ;if(addOrig)g.origin=addOrig;}else{g={id:'g-'+Date.now().toString().slice(-5),name,origin:addOrig,categoryId:'teff',stockKg:initKg,stockAdjustmentKg:initKg,minStockKg:400,buyPriceQ:addBuyQ,sellPriceQ:addSellQ,addedDate:todayISO()};state.grains.push(g);}reconcileAllGrainStocks(false);queueUpsert('grains',g);addLog('inventory',`Added grain ${name}`);saveState();closeModal();renderAll();toast('እህል በክምችት ተጨምሯል');}
     function openEditInventoryGrainModal(grainId){if(!canAssistantEdit()){switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');return;}const g=state.grains.find(x=>x.id===grainId);if(!g)return;reconcileAllGrainStocks();const t=getGrainLedgerTotalsKg(g);const curAdjQ=Number(g.stockAdjustmentKg||0)/100;openModal(`ክምችት አርም — ${g.name}`,`<div class="form-grid"><div class="field"><label>የእህል ስም</label><input id="eg-name" value="${esc(g.name)}" required /></div><div class="field"><label>የመጣበት ቦታ</label><input id="eg-origin" value="${esc(g.origin||'')}" /></div><div class="field"><label>የመግዣ ዋጋ / ኩ</label><input type="number" id="eg-buy-q" step="0.01" min="0" value="${Number(g.buyPriceQ||0)}" /></div><div class="field"><label>የመሸጫ ዋጋ / ኩ</label><input type="number" id="eg-sell-q" step="0.01" min="0" value="${Number(g.sellPriceQ||0)}" /></div><div class="field"><label>ክምችት ማስተካከያ (ኩ)</label><input type="number" id="eg-adj-q" step="0.01" value="${curAdjQ.toFixed(2)}" /></div></div><div class="preview-box"><div class="preview-row"><span>የመዝገብ ድምር (Ledger)</span><b>${fmtQ(t.ledgerKg)}</b></div><div class="preview-row"><span>የአሁኑ ክምችት</span><b>${fmtQ(g.stockKg)}</b></div></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveInventoryGrainEdits('${grainId}')">አስቀምጥ</button>`);}
     function saveInventoryGrainEdits(grainId){const g=state.grains.find(x=>x.id===grainId);if(!g)return;const name=(document.getElementById('eg-name')?.value||g.name).trim();if(!name){toast('የእህል ስም ያስገቡ');return;}g.name=name;g.origin=(document.getElementById('eg-origin')?.value||'').trim();g.buyPriceQ=Math.max(0,Number(document.getElementById('eg-buy-q')?.value||0));g.sellPriceQ=Math.max(0,Number(document.getElementById('eg-sell-q')?.value||0));g.stockAdjustmentKg=Number(document.getElementById('eg-adj-q')?.value||0)*100;reconcileAllGrainStocks(false);queueUpsert('grains',g);addLog('inventory',`Edited grain ${name}`);saveState();closeModal();renderAll();toast('ክምችት ተሻሽሏል');}
     function deleteInventoryGrain(grainId){if(!isOwnerLoggedIn&&!(currentAccountRole==='assistant'&&hasAssistantPerm('delete'))){switchView('settings');toast('በፐርሚሽን መሰረዝ ፍቃድ አልተሰጠም');return;}const g=state.grains.find(x=>x.id===grainId);if(!g)return;openDeleteConfirmModal({title:`ክምችት ሰርዝ — ${g.name}`,subtitle:'ይህ እህል ከክምችት ዝርዝር ይሰረዛል',onConfirm:()=>{const linked=(state.sales||[]).some(s=>matchesGrain(g,s.grainId,s.grainName))||(state.purchases||[]).some(p=>matchesGrain(g,p.grainId,p.grainName))||(state.returns||[]).some(r=>matchesGrain(g,r.grainId,r.grainName))||(state.baltinaBatches||[]).some(b=>matchesGrain(g,b.rawGrainId,b.rawGrainName)||b.outputName===g.name)||(state.brokers||[]).some(br=>(br.lots||[]).some(l=>matchesGrain(g,l.grainId,l.grainName))||(br.archivedCycles||[]).some(c=>(c.lots||[]).some(l=>matchesGrain(g,l.grainId,l.grainName))));if(linked){toast('ይህ እህል ከሽያጭ/ግዢ/ደላላ/ባልትና/ተመላሽ ጋር ስለተያያዘ መሰረዝ አይቻልም።');return;}state.grains=state.grains.filter(x=>x.id!==grainId);queueDeleteDoc('grains',grainId);addLog('inventory',`Deleted grain ${g.name}`);saveState();renderAll();toast('እህሉ ተሰርዟል');}});}
@@ -2207,7 +2381,96 @@ function printSmartReport(){
   const html = buildSmartReportHtml();
   printHtmlLayer(html);
 }
-    function downloadExcel(){state.lastBackupAt=new Date().toISOString();saveState();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sertse_grain_db.json';a.click();toast('ባክአፕ ተቀምጧል');}
+    function downloadJsonBackup(){
+      state.lastBackupAt=new Date().toISOString();
+      saveState();
+      const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download=`sertse_grain_backup_${todayISO()}.json`;
+      a.click();
+      toast('ሙሉ JSON ባክአፕ ተቀምጧል');
+    }
+    function downloadExcel(){
+      state.lastBackupAt=new Date().toISOString();
+      saveState();
+      const lines=[];
+      const pushSection=(title,headers,rows)=>{
+        lines.push(`"=== ${title} ==="`);
+        lines.push(headers.map(h=>`"${String(h).replace(/"/g,'""')}"`).join(','));
+        rows.forEach(r=>lines.push(r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')));
+        lines.push('');
+      };
+      pushSection('META',['Key','Value'],[['backupAt',state.lastBackupAt],['ownerPin',state.ownerPin||'1234'],['assistantPin',state.assistantPin||'0000']]);
+      pushSection('GRAINS',['id','name','origin','categoryId','stockKg','stockAdjustmentKg','minStockKg','buyPriceQ','sellPriceQ'],(state.grains||[]).map(g=>[g.id,g.name,g.origin||'',g.categoryId||'teff',g.stockKg||0,g.stockAdjustmentKg||0,g.minStockKg||400,g.buyPriceQ||0,g.sellPriceQ||0]));
+      pushSection('SALES',['id','date','customer','phone','grainId','grainName','qtyKg','unitPriceQ','costPriceQ','total','paid','payType','realizedPL'],(state.sales||[]).map(s=>[s.id,s.date,s.customer,s.phone||'',s.grainId||'',s.grainName,s.qtyKg||0,s.unitPriceQ||0,s.costPriceQ||0,s.total||0,s.paid||0,s.payType||'cash',s.realizedPL||0]));
+      pushSection('PURCHASES',['id','date','supplier','phone','origin','grainId','grainName','qtyQ','qtyKg','buyPriceQ','total','paid','payType'],(state.purchases||[]).map(p=>[p.id,p.date,p.supplier,p.phone||'',p.origin||'',p.grainId||'',p.grainName,p.qtyQ||0,p.qtyKg||0,p.buyPriceQ||0,p.total||0,p.paid||0,p.payType||'cash']));
+      pushSection('CUSTOMER_CREDITS',['id','name','phone','paid','itemsJson'],(state.customerCredits||[]).map(a=>[a.id,a.name,a.phone||'',a.paid||0,JSON.stringify(a.items||[])]));
+      pushSection('SUPPLIER_CREDITS',['id','name','phone','paid','itemsJson'],(state.supplierCredits||[]).map(a=>[a.id,a.name,a.phone||'',a.paid||0,JSON.stringify(a.items||[])]));
+      pushSection('OLD_CREDITS',['id','kind','date','name','phone','note','paid','total','itemsJson'],(state.oldCredits||[]).map(r=>[r.id,r.kind||'customer',r.date||todayISO(),r.name,r.phone||'',r.note||'',r.paid||0,r.total||0,JSON.stringify(r.items||[])]));
+      pushSection('BROKERS',['id','name','phone','isInactive','activeCycleNo','lotsJson','depositsJson','archivedCyclesJson'],(state.brokers||[]).map(b=>[b.id,b.name,b.phone||'',b.isInactive?1:0,b.activeCycleNo||1,JSON.stringify(b.lots||[]),JSON.stringify(b.deposits||[]),JSON.stringify(b.archivedCycles||[])]));
+      pushSection('BALTINA',['id','batchName','batchNote','date','rawGrainId','rawGrainName','rawKg','outputName','outputKg','outputPriceQ','huskRevenue','expensesJson'],(state.baltinaBatches||[]).map(b=>[b.id,b.batchName||'',b.batchNote||'',b.date,b.rawGrainId||'',b.rawGrainName,b.rawKg||0,b.outputName,b.outputKg||0,b.outputPriceQ||0,b.huskRevenue||0,JSON.stringify(b.expenses||{})]));
+      pushSection('RETURNS',['id','date','kind','grainId','grainName','qtyKg','priceQ','amount','party'],(state.returns||[]).map(r=>[r.id,r.date,r.kind,r.grainId||'',r.grainName,r.qtyKg||0,r.priceQ||0,r.amount||0,r.party||'']));
+      const csv='\uFEFF'+lines.join('\n');
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download=`sertse_grain_full_backup_${todayISO()}.csv`;
+      a.click();
+      toast('ሙሉ Excel (CSV) ባክአፕ ወርዷል');
+    }
+    function importUnifiedBackup(event){
+      const file=event.target?.files?.[0];
+      if(!file)return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        const raw=String(reader.result||'').replace(/^\uFEFF/,'').trim();
+        if (raw.startsWith('{')) {
+          try {
+            const parsed=JSON.parse(raw);
+            state={...defaultState(),...parsed};
+            reconcileAllGrainStocks(false);
+            saveState();
+            renderAll();
+            toast('ሙሉ JSON ባክአፕ ተመልሷል');
+          } catch { toast('ትክክለኛ JSON ፋይል አይደለም'); }
+          return;
+        }
+        const lines=raw.split(/\r?\n/).filter(l=>l.trim().length>0);
+        if (!lines.length){toast('ባዶ ፋይል ነው');return;}
+        let sec='', headers=[];
+        const nextState=defaultState();
+        let importedAny=false;
+        for (const line of lines) {
+          const cols=parseCsvLine(line);
+          const first=(cols[0]||'').trim();
+          const secMatch=first.match(/^===\s*([A-Z_]+)\s*===$/);
+          if (secMatch) { sec=secMatch[1]; headers=[]; importedAny=true; continue; }
+          if (!sec) continue;
+          if (!headers.length) { headers=cols; continue; }
+          const row={};
+          headers.forEach((h,idx)=>row[h]=cols[idx]??'');
+          const safeJson=(s,fb)=>{try{return s?JSON.parse(s):fb;}catch{return fb;}};
+          if (sec==='GRAINS' && row.name) nextState.grains.push({id:row.id||('g-'+Date.now()+Math.random()),name:row.name,origin:row.origin||'',categoryId:row.categoryId||'teff',stockKg:Number(row.stockKg||0),stockAdjustmentKg:Number(row.stockAdjustmentKg||0),minStockKg:Number(row.minStockKg||400),buyPriceQ:Number(row.buyPriceQ||0),sellPriceQ:Number(row.sellPriceQ||0)});
+          if (sec==='SALES' && row.grainName) nextState.sales.push({id:row.id||('S-'+Date.now()+Math.random()),date:row.date||todayISO(),customer:row.customer||'ተራ ደንበኛ',phone:row.phone||'',grainId:row.grainId||'',grainName:row.grainName,qtyKg:Number(row.qtyKg||0),unitPriceQ:Number(row.unitPriceQ||0),costPriceQ:Number(row.costPriceQ||0),total:Number(row.total||0),paid:Number(row.paid||0),payType:row.payType||'cash',realizedPL:Number(row.realizedPL||0)});
+          if (sec==='PURCHASES' && row.grainName) nextState.purchases.push({id:row.id||('P-'+Date.now()+Math.random()),date:row.date||todayISO(),supplier:row.supplier||'አቅራቢ',phone:row.phone||'',origin:row.origin||'',grainId:row.grainId||'',grainName:row.grainName,qtyQ:Number(row.qtyQ||0),qtyKg:Number(row.qtyKg||0),buyPriceQ:Number(row.buyPriceQ||0),total:Number(row.total||0),paid:Number(row.paid||0),payType:row.payType||'cash'});
+          if (sec==='CUSTOMER_CREDITS' && row.name) nextState.customerCredits.push({id:row.id||('CC-'+Date.now()+Math.random()),name:row.name,phone:row.phone||'',paid:Number(row.paid||0),items:safeJson(row.itemsJson,[])});
+          if (sec==='SUPPLIER_CREDITS' && row.name) nextState.supplierCredits.push({id:row.id||('SC-'+Date.now()+Math.random()),name:row.name,phone:row.phone||'',paid:Number(row.paid||0),items:safeJson(row.itemsJson,[])});
+          if (sec==='OLD_CREDITS' && row.name){const items=safeJson(row.itemsJson,[]);const tot=Number(row.total||0)||items.reduce((s,it)=>s+Number(it.lineTotal||0),0);const pd=Number(row.paid||0);nextState.oldCredits.push({id:row.id||('OC-'+Date.now()+Math.random()),label:'የድሮ ዱቤ',kind:row.kind||'customer',date:row.date||todayISO(),name:row.name,phone:row.phone||'',note:row.note||'',paid:pd,total:tot,isSettled:(tot-pd)<=0.01,items});}
+          if (sec==='BROKERS' && row.name) nextState.brokers.push({id:row.id||('br-'+Date.now()+Math.random()),name:row.name,phone:row.phone||'',isInactive:Number(row.isInactive||0)===1,activeCycleNo:Number(row.activeCycleNo||1),viewingCycleNo:Number(row.activeCycleNo||1),lots:safeJson(row.lotsJson,[]),deposits:safeJson(row.depositsJson,[]),cycles:[],archivedCycles:safeJson(row.archivedCyclesJson,[])});
+          if (sec==='BALTINA' && row.outputName) nextState.baltinaBatches.push({id:row.id||('BB-'+Date.now()+Math.random()),batchName:row.batchName||'',batchNote:row.batchNote||'',date:row.date||todayISO(),rawGrainId:row.rawGrainId||'',rawGrainName:row.rawGrainName||'',rawKg:Number(row.rawKg||0),outputName:row.outputName,outputKg:Number(row.outputKg||0),outputPriceQ:Number(row.outputPriceQ||0),huskRevenue:Number(row.huskRevenue||0),expenses:safeJson(row.expensesJson,{})});
+          if (sec==='RETURNS' && row.grainName) nextState.returns.push({id:row.id||('R-'+Date.now()+Math.random()),date:row.date||todayISO(),kind:row.kind||'sale_return',grainId:row.grainId||'',grainName:row.grainName,qtyKg:Number(row.qtyKg||0),priceQ:Number(row.priceQ||0),amount:Number(row.amount||0),party:row.party||''});
+        }
+        if (!importedAny){toast('የተሟላ የባክአፕ CSV ፋይል አይደለም');return;}
+        state={...state,...nextState,assistants:state.assistants,ownerPin:state.ownerPin,assistantPin:state.assistantPin};
+        reconcileAllGrainStocks(false);
+        saveState();
+        renderAll();
+        toast('ሙሉ የExcel/CSV ባክአፕ ወደ ሲስተሙ ተገልብጧል ✅');
+      };
+      reader.readAsText(file,'utf-8');
+      event.target.value='';
+    }
     function openQuickLoginModal(){openModal('🔐 የአካውንት ሎጊን',`<form id="quick-login-form" onsubmit="submitQuickLogin(event)"><div class="form-grid"><div class="field"><label>አካውንት አይነት</label><select id="ql-role"><option value="owner" ${currentAccountRole==='owner'?'selected':''}>ኦነር (Owner)</option><option value="assistant" ${currentAccountRole==='assistant'?'selected':''}>አሲስታንት (Assistant)</option></select></div><div class="field"><label>ኢሜይል / መለያ</label><input type="email" id="ql-email" value="${esc(currentAccountEmail)}" placeholder="name@example.com" /></div><div class="field"><label>PIN / Password</label><input type="password" id="ql-pin" required placeholder="••••" /></div></div><div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">${currentAccountRole!=='guest'?`<button type="button" class="btn btn-danger" onclick="closeModal();logoutOwner();">🚪 ውጣ</button>`:''}<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="submit" class="btn btn-primary">🔑 ግባ</button></div></form>`,'');}
     async function submitQuickLogin(e){e.preventDefault();const role=document.getElementById('ql-role')?.value||'owner';const email=(document.getElementById('ql-email')?.value||'').trim();const pin=(document.getElementById('ql-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){toast(res?.error||'የተሳሳተ PIN ነው');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';closeModal();updateRoleUI();renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
     function switchView(v){const tabPermMap={pos:'sales',purchases:'purchases',returns:'returns',baltina:'baltina',inventory:'inventory',credits:'credits',brokers:'brokers',logs:'logs',settings:'settings'};
@@ -2457,6 +2720,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.22.28-secured"></script>
+<script type="module" src="./firebase.js?v=2026.12.22.33-grouped-inv"></script>
 </body>
 </html>
