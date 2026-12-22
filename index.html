@@ -528,11 +528,11 @@
   <section id="login-gate" class="login-gate" aria-label="Login Stage">
     <div class="login-card">
       <div class="login-brand"><div class="login-logo">🌾</div><div><div class="card-title" style="font-size:1.15rem;">ሰርፀ የእህል ንግድ ማዕከል</div><div class="card-sub">መጀመሪያ በአካውንትዎ ይግቡ (Owner / Assistant)</div></div></div>
-      <form id="gate-login-form" onsubmit="submitGateLogin(event)">
+      <form id="gate-login-form" autocomplete="off" onsubmit="submitGateLogin(event)">
         <div class="form-grid" style="grid-template-columns:1fr;">
           <div class="field"><label>የአካውንት አይነት</label><select id="gate-role"><option value="owner">ኦነር (Owner — ሙሉ መብት & ኤዲት)</option><option value="assistant">አሲስታንት (Assistant — መመዝገብ & ሴቲንግ)</option></select></div>
           <div class="field"><label>ኢሜይል / መለያ (Firebase Ready)</label><input type="email" id="gate-email" placeholder="name@example.com" /></div>
-          <div class="field"><label>PIN / Password</label><input type="password" id="gate-pin" required placeholder="••••••••" autocomplete="current-password" /></div>
+          <div class="field"><label>PIN / Password</label><input type="password" id="gate-pin" required placeholder="••••••••" autocomplete="new-password" /></div>
         </div>
         <div id="gate-login-error" class="login-error"></div>
         <div style="margin-top:14px;display:flex;gap:8px;align-items:center;justify-content:space-between;"><span class="card-sub" style="font-size:0.74rem;">Firebase Auth: ኦነር <code>sertsetekeleyes@gmail.com</code></span><button type="submit" class="btn btn-primary">🔑 ግባ</button></div>
@@ -854,9 +854,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.22.23-fixed'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.22.24-fixed'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.22.23-fixed');
+      url.searchParams.set('v', '2026.12.22.24-fixed');
       window.location.replace(url.toString());
     }
 
@@ -1229,16 +1229,30 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function setCreditFilter(f){creditFilter=f;document.querySelectorAll('[data-cfilter]').forEach(b=>b.classList.toggle('active',b.dataset.cfilter===f));renderCreditsHub();}
     function renderCreditsHub(){const q=(document.getElementById('credit-search')?.value||'').trim().toLowerCase();const custRem=state.customerCredits.reduce((s,a)=>s+creditAccountRemaining(a),0),suppRem=state.supplierCredits.reduce((s,a)=>s+creditAccountRemaining(a),0);document.getElementById('cred-kpi-cust').textContent=fmtETB(custRem);document.getElementById('cred-kpi-supp').textContent=fmtETB(suppRem);document.getElementById('cred-kpi-net').textContent=fmtETB(custRem-suppRem);const list=[...(creditFilter==='supplier'?[]:state.customerCredits.map(a=>({kind:'customer',label:'ደንበኛ',a}))),...(creditFilter==='customer'?[]:state.supplierCredits.map(a=>({kind:'supplier',label:'አቅራቢ',a})))].filter(x=>!q||x.a.name.toLowerCase().includes(q));document.getElementById('credits-tbody').innerHTML=list.map(({kind,label,a})=>{const tot=creditAccountTotal(a),rem=creditAccountRemaining(a);return `<tr><td>${label}</td><td><b>${esc(a.name)}</b></td><td>${(a.items||[]).length}</td><td>${fmtETB(tot)}</td><td>${fmtETB(a.paid)}</td><td><b>${fmtETB(rem)}</b></td><td><span class="badge ${rem<=0.01?'b-ok':'b-danger'}">${rem<=0.01?'ተከፍሏል':'ቀሪ'}</span></td><td style="white-space:nowrap;">${renderOwnerActions(`openEditCreditModal('${kind}','${a.id}')`,`deleteCreditAccount('${kind}','${a.id}')`)}</td></tr>`;}).join('')||'<tr><td colspan="8">--</td></tr>';}
 
+    function onNewCreditGrainChange(){
+      const sel=document.getElementById('nc-grain-select')?.value||'';
+      const wrap=document.getElementById('nc-custom-grain-wrap');
+      if(wrap) wrap.style.display = sel==='__CUSTOM__' ? '' : 'none';
+      if(sel==='__CUSTOM__') document.getElementById('nc-custom-grain')?.focus();
+    }
     function openAddCreditModal(){
+      const grainOpts = (state.grains||[]).map(g=>`<option value="${esc(g.name)}">${esc(g.name)}</option>`).join('');
       openModal('➕ አዲስ / የድሮ ዱቤ መመዝገቢያ',
-        `<div class="card-sub" style="margin-bottom:10px;">ይህ ዱቤ <b>ክምችትን (Inventory)፣ ሽያጭን እና ግዢን አይነካም</b>፤ ቀሪ ሂሳቡን ብቻ 📒 ዱቤዎች ውስጥ ይመዘግባል።</div>
+        `<div class="card-sub" style="margin-bottom:10px;">ይህ ዱቤ <b>ክምችትን (Inventory)፣ ሽያጭን እና ግዢን አይነካም</b>፤ የእህል አይነትና ቀሪ ሂሳቡን ብቻ 📒 ዱቤዎች ውስጥ ይመዘግባል።</div>
         <div class="form-grid">
           <div class="field"><label>አይነት</label><select id="nc-kind"><option value="customer">ደንበኛ (የምትቀበለው)</option><option value="supplier">አቅራቢ (የምትከፍለው)</option></select></div>
           <div class="field"><label>ቀን</label><div id="nc-date-picker"></div></div>
           <div class="field"><label>ስም *</label><input id="nc-name" placeholder="የሰውየው ወይም የድርጅት ስም" required /></div>
           <div class="field"><label>ስልክ (አማራጭ)</label><input type="tel" id="nc-phone" placeholder="09..." /></div>
+          <div class="field"><label>የእህል አይነት / ዝርዝር</label><select id="nc-grain-select" onchange="onNewCreditGrainChange()">
+            <option value="">— አልተመረጠም (በማስታወሻ) —</option>
+            ${grainOpts}
+            <option value="__CUSTOM__">➕ ሌላ እህል አይነት ጻፍ...</option>
+          </select></div>
+          <div class="field" id="nc-custom-grain-wrap" style="display:none;"><label>አዲስ የእህል ስም</label><input id="nc-custom-grain" placeholder="ለምሳሌ ነጭ ጤፍ፣ ስንዴ..." /></div>
+          <div class="field"><label>ብዛት በኩንታል (አማራጭ)</label><input type="number" id="nc-qty-q" step="0.01" min="0" placeholder="ለምሳሌ 2" /></div>
           <div class="field"><label>የዱቤ መጠን (ብር) *</label><input type="number" id="nc-amount" step="0.01" min="0.01" placeholder="ለምሳሌ 15000" required /></div>
-          <div class="field"><label>ማስታወሻ / ዝርዝር</label><input id="nc-note" placeholder="የድሮ ዱቤ" value="የድሮ ዱቤ" /></div>
+          <div class="field" style="grid-column:1/-1;"><label>ማስታወሻ / ዝርዝር</label><input id="nc-note" placeholder="የድሮ ዱቤ" value="የድሮ ዱቤ" /></div>
         </div>`,
         `<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveNewCredit()">💾 ዱቤ አስቀምጥ</button>`
       );
@@ -1249,9 +1263,14 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const date=readEthDatePicker('nc-date',todayISO());
       const name=(document.getElementById('nc-name')?.value||'').trim();
       const phone=(document.getElementById('nc-phone')?.value||'').trim();
+      const selGrain=(document.getElementById('nc-grain-select')?.value||'').trim();
+      const customGrain=(document.getElementById('nc-custom-grain')?.value||'').trim();
+      const grainType = selGrain==='__CUSTOM__' ? customGrain : selGrain;
+      const qtyQ = Math.max(0, Number(document.getElementById('nc-qty-q')?.value||0));
       const amount=Number(document.getElementById('nc-amount')?.value||0);
       const note=(document.getElementById('nc-note')?.value||'የድሮ ዱቤ').trim()||'የድሮ ዱቤ';
       if(!name||amount<=0){toast('እባክዎ ስም እና ከ0 በላይ የብር መጠን ያስገቡ');return;}
+      const labelDetail = grainType ? `${grainType}${note && note !== grainType ? ' — ' + note : ''}` : note;
       const arr=kind==='customer'?state.customerCredits:state.supplierCredits;
       let acc=arr.find(a=>String(a.name||'').toLowerCase()===name.toLowerCase());
       if(!acc){
@@ -1261,9 +1280,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         acc.phone=phone;
       }
       acc.items=acc.items||[];
-      acc.items.push({ref:'OLD-'+Date.now().toString().slice(-4),date,grainName:note,qtyKg:0,amount});
+      acc.items.push({ref:'OLD-'+Date.now().toString().slice(-4),date,grainName:labelDetail,grainType:grainType||'',qtyKg:qtyQ*100,amount});
       queueUpsert(kind==='customer'?'customerCredits':'supplierCredits',acc,true);
-      addLog('credit',`Opening credit (${kind}): ${name} - ${fmtETB(amount)}`);
+      addLog('credit',`Opening credit (${kind}): ${name} [${labelDetail}] - ${fmtETB(amount)}`);
       saveState();
       closeModal();
       renderAll();
@@ -2071,6 +2090,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.22.23-fixed"></script>
+<script type="module" src="./firebase.js?v=2026.12.22.24-fixed"></script>
 </body>
 </html>

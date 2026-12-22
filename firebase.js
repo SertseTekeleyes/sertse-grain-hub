@@ -1,4 +1,4 @@
-// App version: 2026.12.22.23-fixed
+// App version: 2026.12.22.24-fixed
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -299,12 +299,15 @@ onAuthStateChanged(auth, async (user) => {
   }
   if (!user) return;
 
-  const isOwner = (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
-  window.currentAccountEmail = user.email || "";
-  window.currentAccountRole = isOwner ? "owner" : "assistant";
-  window.isOwnerLoggedIn = isOwner;
-  if (typeof window.hideLoginGate === "function") window.hideLoginGate();
-  if (typeof window.updateRoleUI === "function") window.updateRoleUI();
+  // Keep login gate visible on refresh; only unlock after explicit login submit
+  const gateOpen = !document.getElementById("login-gate")?.classList.contains("hidden");
+  if (!gateOpen) {
+    const isOwner = (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+    window.currentAccountEmail = user.email || "";
+    window.currentAccountRole = isOwner ? "owner" : "assistant";
+    window.isOwnerLoggedIn = isOwner;
+    if (typeof window.updateRoleUI === "function") window.updateRoleUI();
+  }
 
   if (typeof window.applyFirebaseSnapshot === "function") {
     const pulled = await window.FirebaseSyncBridge.pullSnapshot();
