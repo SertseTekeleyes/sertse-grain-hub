@@ -1,9 +1,11 @@
-# Sertse Grain Trading Hub — Login Gate Refresh Fix & Opening Credit Grain Details (v2026.12.22.24-fixed)
+# Sertse Grain Trading Hub — Dedicated Old Credits Ledger (v2026.12.22.25-fixed)
 
-## What's Fixed & Added
-1. **Login Gate Required on Refresh (`firebase.js` & `index.html`)**:
-   - Stopped `onAuthStateChanged` from automatically calling `hideLoginGate()` when the page loads/refreshes.
-   - Set `autocomplete="off"` on `#gate-login-form` and `autocomplete="new-password"` on `#gate-pin` so browsers do not silently auto-fill and skip password entry on refresh.
-2. **Grain Type & Quantity in Opening/Old Credit Modal (`openAddCreditModal`)**:
-   - Added a **የእህል አይነት / ዝርዝር** dropdown listing all existing grains from Inventory plus a **➕ ሌላ እህል አይነት ጻፍ...** custom input.
-   - Added an optional **ብዛት በኩንታል** field (stored on the credit item without modifying Inventory, Sales, or Purchases).
+## What's New
+- Renamed the credit button strictly to **`➕ የድሮ ዱቤ`**.
+- **Separate `state.oldCredits` Storage & Table**: Added a dedicated **`🕰️ የድሮ ዱቤዎች መዝገብ`** section inside **📒 ዱቤዎች** and a separate `oldCredits` Firestore collection in `firebase.js`. Old credits never touch Inventory, Sales, Purchases, or new sales/purchase credit accounts.
+- **Multi-Item Old Credit Modal (`openOldCreditModal`)**:
+  - Adjustable Ethiopian date picker (`ቀን`).
+  - Add/remove multiple grain items (`+ እህል ጨምር`) with grain dropdown (plus custom input), quantity (`ብዛት (ኩ)`), and purchase price per quintal (`የተገዛበት ዋጋ / ኩ`).
+  - Live calculation of **ጠቅላላ**, **የተከፈለ**, and **ቀሪ ያልተከፈለ**.
+  - Dedicated **👁️ View/Print Preview**, **✏️ Edit**, and **🗑️ Delete** actions on every row.
+- **CSV Import**: Imported old credits are now saved directly into `oldCredits` as well.

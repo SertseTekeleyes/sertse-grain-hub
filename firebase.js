@@ -1,4 +1,4 @@
-// App version: 2026.12.22.24-fixed
+// App version: 2026.12.22.25-fixed
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -43,6 +43,7 @@ const HUB_COLLECTIONS = [
   "returns",
   "customerCredits",
   "supplierCredits",
+  "oldCredits",
   "brokers",
   "logs",
   "assistants"
