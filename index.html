@@ -896,14 +896,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function mergeRemoteCollection(col, remoteRows){
       if (!Array.isArray(remoteRows)) return;
       const delMap = ensureDeletedIds()[col] || {};
-      const pendingIds = new Set(
-        (state.syncQueue || [])
-          .filter(op => op && ((op.type === 'sale_ledger' && col === 'sales' && op.saleId) || (op.type === 'upsert_doc' && op.col === col && op.docId)))
-          .map(op => String(op.saleId || op.docId))
-      );
-      const localPending = (Array.isArray(state[col]) ? state[col] : []).filter(
-        r => r && r.id && !delMap[String(r.id)] && (pendingIds.has(String(r.id)) || r.syncStatus === 'pending')
-      );
+      // Cloud-First: build map strictly from Firestore snapshot first (replaces stale localStorage cache)
       const map = new Map();
       for (const r of remoteRows) {
         if (!r || !r.id) continue;
@@ -911,16 +904,26 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         if (delMap[key]) continue;
         map.set(key, r);
       }
-      for (const lp of localPending) {
-        const key = String(lp.id);
-        if (delMap[key]) continue;
-        const rem = map.get(key);
-        if (!rem) {
-          map.set(key, lp);
-        } else {
-          const lpTime = new Date(lp.updatedAt || lp.clientTimestamp || 0).getTime() || 0;
-          const remTime = new Date(rem.updatedAt || rem.clientTimestamp || 0).getTime() || 0;
-          if (lpTime >= remTime) map.set(key, lp);
+      // Overlay ONLY records explicitly queued in syncQueue waiting to be pushed
+      const queuedIds = new Set(
+        (state.syncQueue || [])
+          .filter(op => op && ((op.type === 'sale_ledger' && col === 'sales' && op.saleId) || (op.type === 'upsert_doc' && op.col === col && op.docId)))
+          .map(op => String(op.saleId || op.docId))
+      );
+      if (queuedIds.size > 0) {
+        const localQueued = (Array.isArray(state[col]) ? state[col] : []).filter(
+          r => r && r.id && !delMap[String(r.id)] && queuedIds.has(String(r.id))
+        );
+        for (const lp of localQueued) {
+          const key = String(lp.id);
+          const rem = map.get(key);
+          if (!rem) {
+            map.set(key, lp);
+          } else {
+            const lpTime = new Date(lp.updatedAt || lp.clientTimestamp || 0).getTime() || 0;
+            const remTime = new Date(rem.updatedAt || rem.clientTimestamp || 0).getTime() || 0;
+            if (lpTime >= remTime) map.set(key, lp);
+          }
         }
       }
       state[col] = Array.from(map.values());
@@ -955,9 +958,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.42-final-release'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.43-cloudfirst'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.42-final-release');
+      url.searchParams.set('v', '2026.12.25.43-cloudfirst');
       window.location.replace(url.toString());
     }
 
@@ -2919,6 +2922,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.42-final-release"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.43-cloudfirst"></script>
 </body>
 </html>

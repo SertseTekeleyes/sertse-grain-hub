@@ -1,6 +1,6 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.42-final-release`  
+Version: `2026.12.25.43-cloudfirst`  
 Project ID: `sertse-grain-hub`
 
 ## Included Files
