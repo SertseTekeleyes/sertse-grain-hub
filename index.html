@@ -879,9 +879,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.22.34-fixed-all'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.35-clean-sync'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.22.34-fixed-all');
+      url.searchParams.set('v', '2026.12.25.35-clean-sync');
       window.location.replace(url.toString());
     }
 
@@ -1143,7 +1143,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function activateBroker(brId){const br=state.brokers.find(b=>b.id===brId);if(!br)return;br.isInactive=false;selectedBrokerId=br.id;queueUpsert('brokers',br);saveState();renderBrokers();renderDashboard();}
 
     function openAddBrokerLotModal(brId){const br=state.brokers.find(b=>b.id===brId);if(!br)return;reconcileAllGrainStocks();const fg=state.grains[0];openModal(`${br.name} — እቃ ስጠው`,`<div class="form-grid"><div class="field"><label>ቀን</label><div id="bl-date-picker"></div></div><div class="field"><label>እህል</label><select id="bl-grain" onchange="onBrokerLotGrainChange()">${state.grains.map(g=>`<option value="${g.id}">${esc(g.name)} (${fmtQ(g.stockKg)})</option>`).join('')}</select></div><div class="field"><label>ብዛት (ኩ)</label><input type="number" id="bl-qty" step="0.01" min="0.01" placeholder="ብዛት (ኩ)" oninput="onBrokerLotQtyInput()" /></div><div class="field"><label>ዋጋ / ኩ</label><input type="number" id="bl-cost" step="0.01" placeholder="ዋጋ / ኩ" /></div></div><div id="bl-stock-error" class="preview-box" style="display:none;border-color:var(--danger);background:var(--danger-soft);color:var(--danger);font-weight:700;"></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" id="bl-save-btn" onclick="saveBrokerLot('${brId}')">አስቀምጥ</button>`);mountEthDatePicker('bl-date-picker','bl-date',todayISO());if(fg)onBrokerLotGrainChange();}
-    function onBrokerLotGrainChange(){const g=state.grains.find(x=>x.id===document.getElementById('bl-grain')?.value);const ci=document.getElementById('bl-cost');if(g&&ci&&Number(g.buyPriceQ||0)>0)ci.value=Number(g.buyPriceQ);onBrokerLotQtyInput();}
+    function onBrokerLotGrainChange(){const g=state.grains.find(x=>x.id===document.getElementById('bl-grain')?.value);const ci=document.getElementById('bl-cost');if(ci)ci.value='';onBrokerLotQtyInput();}
     function onBrokerLotQtyInput(){const g=state.grains.find(x=>x.id===document.getElementById('bl-grain')?.value),qtyQ=Number(document.getElementById('bl-qty')?.value||0);const errEl=document.getElementById('bl-stock-error'),btn=document.getElementById('bl-save-btn'),availQ=g?Math.max(0,Number(g.stockKg||0)/100):0;const bad=!g||availQ<=0.0001||qtyQ<=0||qtyQ>availQ+0.0001;if(errEl){errEl.style.display=bad?'':'none';errEl.textContent=bad?`በክምችት ያለው ${availQ.toFixed(2)} ${unitQLabel()} ብቻ ነው።`:'';}if(btn)btn.disabled=bad;return!bad;}
     function saveBrokerLot(brId){if(!onBrokerLotQtyInput())return;const br=state.brokers.find(b=>b.id===brId),g=state.grains.find(x=>x.id===document.getElementById('bl-grain')?.value);if(Array.isArray(br.cycles)&&!br.cycles.length&&Number(br.activeCycleNo||1)>1){br.viewingCycleNo=Number(br.activeCycleNo);}br.lots.unshift({id:'lot-'+Date.now().toString().slice(-5),date:readEthDatePicker('bl-date',todayISO()),grainId:g.id,grainName:g.name,qtyKg:Number(document.getElementById('bl-qty')?.value||0)*100,costPriceQ:Math.max(0,Number(document.getElementById('bl-cost')?.value||g?.buyPriceQ||0)),splits:[]});reconcileAllGrainStocks(true);syncActiveCycleSnapshot(br);queueUpsert('brokers',br,true);syncGrainById(g.id,true);saveState();closeModal();renderAll();flushSyncQueue(false);toast('እቃ ተሰጥቷል');}
     function openBrokerSplitModal(brId,lotId){
@@ -1526,18 +1526,41 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
           state.oldCredits[idx] = rec;
         }
       }
+      const nowIsoTs = new Date().toISOString();
+      const datedItems = cleanItems.map(it => ({ ...it, date: it.date || date }));
       if (!rec) {
-        rec = {
-          id: 'OC-' + Date.now().toString().slice(-5) + Math.floor(Math.random() * 10),
-          label: 'የድሮ ዱቤ',
-          kind, date, name, phone, note,
-          paid: Math.min(total, paid),
-          total,
-          isSettled: (total - Math.min(total, paid)) <= 0.01,
-          settledDate: (total - Math.min(total, paid)) <= 0.01 ? todayISO() : null,
-          items: cleanItems
-        };
-        state.oldCredits.unshift(rec);
+        const samePerson = state.oldCredits.find(x => x.kind === kind && normalizeGrainKey(x.name) === normalizeGrainKey(name));
+        if (samePerson) {
+          samePerson.items = [...datedItems, ...(samePerson.items || [])];
+          samePerson.paid = Math.min(
+            samePerson.items.reduce((s, it) => s + Number(it.lineTotal || 0), 0),
+            Number(samePerson.paid || 0) + paid
+          );
+          samePerson.total = samePerson.items.reduce((s, it) => s + Number(it.lineTotal || 0), 0);
+          samePerson.date = date;
+          samePerson.updatedAt = nowIsoTs;
+          if (phone && !samePerson.phone) samePerson.phone = phone;
+          if (note) samePerson.note = samePerson.note ? (samePerson.note + ' | ' + note) : note;
+          samePerson.isSettled = (samePerson.total - samePerson.paid) <= 0.01;
+          rec = samePerson;
+          state.oldCredits = [rec, ...state.oldCredits.filter(x => x.id !== rec.id)];
+        } else {
+          rec = {
+            id: 'OC-' + Date.now().toString().slice(-5) + Math.floor(Math.random() * 10),
+            label: 'የድሮ ዱቤ',
+            kind, date, name, phone, note,
+            paid: Math.min(total, paid),
+            total,
+            updatedAt: nowIsoTs,
+            isSettled: (total - Math.min(total, paid)) <= 0.01,
+            settledDate: (total - Math.min(total, paid)) <= 0.01 ? todayISO() : null,
+            items: datedItems
+          };
+          state.oldCredits.unshift(rec);
+        }
+      } else {
+        rec.updatedAt = nowIsoTs;
+        rec.items = datedItems;
       }
       editingOldCreditId = null;
       oldCreditDraftItems = [];
@@ -1640,14 +1663,27 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const tb = document.getElementById('old-credits-tbody');
       if (!tb) return;
       const q = (document.getElementById('credit-search')?.value || '').trim().toLowerCase();
-      const list = (state.oldCredits || []).filter(r => {
+      const rawList = (state.oldCredits || []).filter(r => {
         if (creditFilter === 'customer' && r.kind !== 'customer') return false;
         if (creditFilter === 'supplier' && r.kind !== 'supplier') return false;
         if (q && !String(r.name || '').toLowerCase().includes(q) && !(r.items || []).some(it => String(it.grainName || '').toLowerCase().includes(q))) return false;
         return true;
       });
-      const grandTotal = list.reduce((s, r) => s + Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0)), 0);
-      const grandPaid = list.reduce((s, r) => s + Number(r.paid || 0), 0);
+      // Sort: UNPAID on top (most recently updated first), SETTLED/PAID on bottom
+      rawList.sort((a, b) => {
+        const aTot = Number(a.total ?? (a.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
+        const aRem = Math.max(0, aTot - Number(a.paid || 0));
+        const bTot = Number(b.total ?? (b.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
+        const bRem = Math.max(0, bTot - Number(b.paid || 0));
+        const aDone = aRem <= 0.01 ? 1 : 0;
+        const bDone = bRem <= 0.01 ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        const aTime = new Date(a.updatedAt || a.date || 0).getTime() || 0;
+        const bTime = new Date(b.updatedAt || b.date || 0).getTime() || 0;
+        return bTime - aTime;
+      });
+      const grandTotal = rawList.reduce((s, r) => s + Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0)), 0);
+      const grandPaid = rawList.reduce((s, r) => s + Number(r.paid || 0), 0);
       const grandRem = Math.max(0, grandTotal - grandPaid);
       const tB = document.getElementById('old-cred-total-badge');
       const pB = document.getElementById('old-cred-paid-badge');
@@ -1655,22 +1691,22 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       if (tB) tB.textContent = `ጠቅላላ: ${fmtETB(grandTotal)}`;
       if (pB) pB.textContent = `የተከፈለ: ${fmtETB(grandPaid)}`;
       if (rB) rB.textContent = `ቀሪ: ${fmtETB(grandRem)}`;
-      tb.innerHTML = list.map(r => {
+      tb.innerHTML = rawList.map(r => {
         const tot = Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
         const paid = Number(r.paid || 0);
         const rem = Math.max(0, tot - paid);
-        const itemsSummary = (r.items || []).map(it => `<span class="split-chip">${esc(it.grainName)} ${Number(it.qtyQ || 0).toFixed(2)}ኩ</span>`).join(' ');
+        const itemsSummary = (r.items || []).map(it => `${esc(it.grainName)} (${Number(it.qtyQ || 0).toFixed(2)}ኩ${it.date ? ' · ' + esc(formatEthiopianDate(it.date)) : ''})`).join(', ');
         const isFullyPaid = rem <= 0.01;
         const settleBtnHtml = isFullyPaid ? '' : `<button type="button" class="btn btn-sm btn-primary" title="ክፍያ / ሴትል" onclick="openSettleOldCreditModal('${r.id}')">💵 ክፈል</button>`;
         return `<tr class="${isFullyPaid ? 'settled-row' : ''}">
-          <td>${esc(formatEthiopianDate(r.date))}</td>
-          <td>${r.kind==='supplier'?'አቅራቢ':'ደንበኛ'}</td>
-          <td><b>${esc(r.name)}</b><div class="card-sub" style="font-size:0.72rem;">የድሮ ዱቤ</div></td>
-          <td>${itemsSummary || '--'}</td>
-          <td><b>${fmtETB(tot)}</b></td>
-          <td style="color:var(--ok);font-weight:700;">${fmtETB(paid)}</td>
-          <td style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;">${fmtETB(rem)}</td>
-          <td><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?'✅ ሙሉ ለሙሉ ተከፍሏል':'ቀሪ'}</span></td>
+          <td style="white-space:nowrap;">${esc(formatEthiopianDate(r.date))}</td>
+          <td style="white-space:nowrap;">${r.kind==='supplier'?'አቅራቢ':'ደንበኛ'}</td>
+          <td style="white-space:nowrap;"><b>${esc(r.name)}</b></td>
+          <td style="min-width:220px;max-width:420px;white-space:normal;font-size:0.8rem;">${itemsSummary || '--'}</td>
+          <td style="white-space:nowrap;"><b>${fmtETB(tot)}</b></td>
+          <td style="color:var(--ok);font-weight:700;white-space:nowrap;">${fmtETB(paid)}</td>
+          <td style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;">${fmtETB(rem)}</td>
+          <td style="white-space:nowrap;"><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?'✅ ተከፍሏል':'ቀሪ'}</span></td>
           <td style="white-space:nowrap;">
             ${settleBtnHtml}
             <button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው" onclick="previewOldCredit('${r.id}')">👁️</button>
@@ -2395,28 +2431,24 @@ function printSmartReport(){
       saveState();
       const lines=[];
       const pushSection=(title,headers,rows)=>{
-        lines.push(`"=== ${title} ==="`);
+        lines.push(`"${title}"`);
         lines.push(headers.map(h=>`"${String(h).replace(/"/g,'""')}"`).join(','));
         rows.forEach(r=>lines.push(r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')));
         lines.push('');
       };
-      pushSection('META',['Key','Value'],[['backupAt',state.lastBackupAt],['ownerPin',state.ownerPin||'1234'],['assistantPin',state.assistantPin||'0000']]);
-      pushSection('GRAINS',['id','name','origin','categoryId','stockKg','stockAdjustmentKg','minStockKg','buyPriceQ','sellPriceQ'],(state.grains||[]).map(g=>[g.id,g.name,g.origin||'',g.categoryId||'teff',g.stockKg||0,g.stockAdjustmentKg||0,g.minStockKg||400,g.buyPriceQ||0,g.sellPriceQ||0]));
-      pushSection('SALES',['id','date','customer','phone','grainId','grainName','qtyKg','unitPriceQ','costPriceQ','total','paid','payType','realizedPL'],(state.sales||[]).map(s=>[s.id,s.date,s.customer,s.phone||'',s.grainId||'',s.grainName,s.qtyKg||0,s.unitPriceQ||0,s.costPriceQ||0,s.total||0,s.paid||0,s.payType||'cash',s.realizedPL||0]));
-      pushSection('PURCHASES',['id','date','supplier','phone','origin','grainId','grainName','qtyQ','qtyKg','buyPriceQ','total','paid','payType'],(state.purchases||[]).map(p=>[p.id,p.date,p.supplier,p.phone||'',p.origin||'',p.grainId||'',p.grainName,p.qtyQ||0,p.qtyKg||0,p.buyPriceQ||0,p.total||0,p.paid||0,p.payType||'cash']));
-      pushSection('CUSTOMER_CREDITS',['id','name','phone','paid','itemsJson'],(state.customerCredits||[]).map(a=>[a.id,a.name,a.phone||'',a.paid||0,JSON.stringify(a.items||[])]));
-      pushSection('SUPPLIER_CREDITS',['id','name','phone','paid','itemsJson'],(state.supplierCredits||[]).map(a=>[a.id,a.name,a.phone||'',a.paid||0,JSON.stringify(a.items||[])]));
-      pushSection('OLD_CREDITS',['id','kind','date','name','phone','note','paid','total','itemsJson'],(state.oldCredits||[]).map(r=>[r.id,r.kind||'customer',r.date||todayISO(),r.name,r.phone||'',r.note||'',r.paid||0,r.total||0,JSON.stringify(r.items||[])]));
-      pushSection('BROKERS',['id','name','phone','isInactive','activeCycleNo','lotsJson','depositsJson','archivedCyclesJson'],(state.brokers||[]).map(b=>[b.id,b.name,b.phone||'',b.isInactive?1:0,b.activeCycleNo||1,JSON.stringify(b.lots||[]),JSON.stringify(b.deposits||[]),JSON.stringify(b.archivedCycles||[])]));
-      pushSection('BALTINA',['id','batchName','batchNote','date','rawGrainId','rawGrainName','rawKg','outputName','outputKg','outputPriceQ','huskRevenue','expensesJson'],(state.baltinaBatches||[]).map(b=>[b.id,b.batchName||'',b.batchNote||'',b.date,b.rawGrainId||'',b.rawGrainName,b.rawKg||0,b.outputName,b.outputKg||0,b.outputPriceQ||0,b.huskRevenue||0,JSON.stringify(b.expenses||{})]));
-      pushSection('RETURNS',['id','date','kind','grainId','grainName','qtyKg','priceQ','amount','party'],(state.returns||[]).map(r=>[r.id,r.date,r.kind,r.grainId||'',r.grainName,r.qtyKg||0,r.priceQ||0,r.amount||0,r.party||'']));
+      pushSection('GRAINS (እህል ክምችት)',['ID','ስም','ቦታ','ክምችት (ኩ)','የመግዣ ዋጋ','የመሸጫ ዋጋ'],(state.grains||[]).map(g=>[g.id,g.name,g.origin||'',(Number(g.stockKg||0)/100).toFixed(2),g.buyPriceQ||0,g.sellPriceQ||0]));
+      pushSection('SALES (ሽያጭ)',['ID','ቀን','ደንበኛ','ስልክ','እህል','መጠን (ኩ)','የአንድ ኩ ዋጋ','ጠቅላላ','የተከፈለ','ትርፍ/ኪሳራ'],(state.sales||[]).map(s=>[s.id,formatEthiopianDate(s.date),s.customer,s.phone||'',s.grainName,(Number(s.qtyKg||0)/100).toFixed(2),s.unitPriceQ||0,s.total||0,s.paid||0,s.realizedPL||0]));
+      pushSection('PURCHASES (ግዢ)',['ID','ቀን','አቅራቢ','ስልክ','ቦታ','እህል','መጠን (ኩ)','የመግዣ ዋጋ','ጠቅላላ','የተከፈለ'],(state.purchases||[]).map(p=>[p.id,formatEthiopianDate(p.date),p.supplier,p.phone||'',p.origin||'',p.grainName,p.qtyQ||(Number(p.qtyKg||0)/100).toFixed(2),p.buyPriceQ||0,p.total||0,p.paid||0]));
+      pushSection('CUSTOMER_CREDITS (የደንበኛ ዱቤ)',['ID','ስም','ስልክ','ጠቅላላ','የተከፈለ','ቀሪ','ዝርዝር'],(state.customerCredits||[]).map(a=>{const tot=creditAccountTotal(a);return[a.id,a.name,a.phone||'',tot,a.paid||0,Math.max(0,tot-Number(a.paid||0)),(a.items||[]).map(it=>`${it.grainName} ${(Number(it.qtyKg||0)/100).toFixed(2)}ኩ (${formatEthiopianDate(it.date)})`).join(' | ')];}));
+      pushSection('SUPPLIER_CREDITS (የአቅራቢ ዱቤ)',['ID','ስም','ስልክ','ጠቅላላ','የተከፈለ','ቀሪ','ዝርዝር'],(state.supplierCredits||[]).map(a=>{const tot=creditAccountTotal(a);return[a.id,a.name,a.phone||'',tot,a.paid||0,Math.max(0,tot-Number(a.paid||0)),(a.items||[]).map(it=>`${it.grainName} ${(Number(it.qtyKg||0)/100).toFixed(2)}ኩ (${formatEthiopianDate(it.date)})`).join(' | ')];}));
+      pushSection('OLD_CREDITS (የድሮ ዱቤ)',['ID','አይነት','ቀን','ስም','ስልክ','ጠቅላላ','የተከፈለ','ቀሪ','የእህል ዝርዝር'],(state.oldCredits||[]).map(r=>{const tot=Number(r.total||0);return[r.id,r.kind==='supplier'?'አቅራቢ':'ደንበኛ',formatEthiopianDate(r.date),r.name,r.phone||'',tot,r.paid||0,Math.max(0,tot-Number(r.paid||0)),(r.items||[]).map(it=>`${it.grainName} ${Number(it.qtyQ||0).toFixed(2)}ኩ`).join(' | ')];}));
       const csv='\uFEFF'+lines.join('\n');
       const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
-      a.download=`sertse_grain_full_backup_${todayISO()}.csv`;
+      a.download=`sertse_grain_clean_report_${todayISO()}.csv`;
       a.click();
-      toast('ሙሉ Excel (CSV) ባክአፕ ወርዷል');
+      toast('ጥርት ያለ Excel (CSV) ፋይል ወርዷል');
     }
     function importUnifiedBackup(event){
       const file=event.target?.files?.[0];
@@ -2719,6 +2751,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.22.34-fixed-all"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.35-clean-sync"></script>
 </body>
 </html>
