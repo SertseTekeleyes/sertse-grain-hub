@@ -1,6 +1,6 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.46-bilingual-clean`  
+Version: `2026.12.25.47-delete-fix`  
 Project ID: `sertse-grain-hub`
 
 ## Included Files
@@ -25,7 +25,7 @@ Project ID: `sertse-grain-hub`
 4. Open `https://sertse-grain-hub.web.app` with hard refresh (`Ctrl + Shift + R` / Incognito) and sign in on each device.
 
 
-## Online-Only Mode (`2026.12.25.46-bilingual-clean`)
+## Online-Only Mode (`2026.12.25.47-delete-fix`)
 - Business state is **not** persisted to `localStorage`.
 - `mergeRemoteCollection` uses Firestore documents exclusively (no offline/stale cache overlay).
 - Operations require an active internet connection and Firebase Auth session.
