@@ -1,4 +1,4 @@
-# Security Audit — 2026.12.25.51-clean-online
+# Security Audit — 2026.12.25.52-auth-i18n-device
 - Firebase Auth required for Firestore writes and deletes.
 - Owner account: sertsetekeleyes@gmail.com.
-- Online-only commit path enabled.
+- Device ID & actor stamp recorded on logs and mutations.

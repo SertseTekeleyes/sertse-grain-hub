@@ -1,4 +1,4 @@
-// App version: 2026.12.25.51-clean-online
+// App version: 2026.12.25.52-auth-i18n-device
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
