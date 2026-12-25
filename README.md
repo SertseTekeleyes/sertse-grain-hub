@@ -1,29 +1,25 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.22.34-fixed-all`  
+Version: `2026.12.25.39-release`  
 Project ID: `sertse-grain-hub`
 
-## Overview
-A Firebase-hosted web application for grain trading operations:
-- **Dashboard**: Sales, purchases, realized P/L, broker P/L, credit exposure, and interactive charts (hover/touch tooltips + date-range filters).
-- **POS (ሽያጭ)**: Auto-updates selling price when switching grains, tracks cash/partial/credit sales, and generates printable/PDF receipts.
-- **Purchases (ግዢ)**: Supports adding new grains or merging into existing `(name + origin)` entries.
-- **Inventory (ክምችት)**: Groups grains by base category (e.g., ጤፍ) with an inner table showing origin, stock, buy/sell price, and actions.
-- **Credits & Old Credits (ዱቤዎች)**: Separate tracking for customer credits, supplier credits, legacy/old credits, partial/full settlements, and CSV import.
-- **Brokers (ደላላ)**: Per-broker tabs, lot splitting, deposits, profit settlement, cycle archiving, and revert.
-- **Baltina & Returns (ባልትና & ተመላሽ)**: Processing batches and return adjustments.
-- **Backup & Restore**: Full multi-section Excel-compatible CSV backup/restore and JSON backup/restore.
+## Included Files
+- `index.html`: Single-file web app (Dashboard, POS, Purchases, Returns, Baltina, Inventory, Credits & Legacy/Old Credits, Brokers, Logs, Settings, AM/EN i18n, Print/PDF previews, CSV/JSON backups).
+- `firebase.js`: Firebase Modular SDK v10 (`10.14.1`) Auth + Firestore snapshot pull & real-time listener bridge.
+- `firebase.json`: Hosting security/cache headers + Firestore `rules` and `indexes` wiring.
+- `firestore.rules`: Role-based security rules (verified owner `sertsetekeleyes@gmail.com` + authenticated collection access).
+- `firestore.indexes.json`: Firestore composite index configuration.
+- `SECURITY_AUDIT.md`: Security notes and deployment checklist.
 
-## Files Included
-- `index.html` — Main application UI and logic.
-- `firebase.js` — Firebase Modular SDK (`10.14.1`) Auth & Firestore sync bridge.
-- `firebase.json` — Firebase Hosting config, security headers (CSP, HSTS, X-Frame-Options, etc.), and ignored files.
-- `firestore.rules` — Firestore security rules (`isOwner` requires `sertsetekeleyes@gmail.com` and `email_verified == true`).
-- `SECURITY_AUDIT.md` — Security audit summary.
-- `README.md` — This documentation file.
+## Key Features & Fixes
+- **Ethiopian Calendar**: Accurate leap-boundary calculation (`isGregLeap(gyBase + 1)`).
+- **Credits & Legacy/Old Credits**: Same-person merging, unpaid-first/latest-updated sorting, and per-date `rowspan` grouping (`ቀን` vs `የእህል ዝርዝር`).
+- **Horizontal Tables**: `white-space: nowrap` and smooth touch scrolling across tables.
+- **Search & Filter CSV Export**: Search and export support on Sales, Purchases, Inventory, and Credits.
+- **Cross-Device Sync**: Pulls Firestore snapshot on sign-in and subscribes to live collection updates with ID/grain deduplication.
 
-## Deployment Steps
-1. Upload `index.html`, `firebase.js`, `firebase.json`, `firestore.rules`, and `README.md` to GitHub (`main` branch).
-2. Wait for GitHub Actions to finish deploying to Firebase Hosting.
-3. Publish `firestore.rules` in **Firebase Console → Firestore Database → Rules**.
-4. Open `https://sertse-grain-hub.web.app` with a hard refresh (`Ctrl + Shift + R` or Incognito).
+## Deployment
+1. Upload `index.html`, `firebase.js`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`, and `README.md` to GitHub (`main`).
+2. Publish `firestore.rules` in Firebase Console -> **Firestore Database -> Rules** (or run `firebase deploy`).
+3. Confirm `sertsetekeleyes@gmail.com` is verified in Firebase Authentication.
+4. Open `https://sertse-grain-hub.web.app` with hard refresh (`Ctrl + Shift + R` / Incognito) and sign in on each device.
