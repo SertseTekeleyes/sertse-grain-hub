@@ -1,6 +1,6 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.43-cloudfirst`  
+Version: `2026.12.25.46-bilingual-clean`  
 Project ID: `sertse-grain-hub`
 
 ## Included Files
@@ -23,3 +23,9 @@ Project ID: `sertse-grain-hub`
 2. Publish `firestore.rules` in Firebase Console -> **Firestore Database -> Rules** (or run `firebase deploy`).
 3. Confirm `sertsetekeleyes@gmail.com` is verified in Firebase Authentication.
 4. Open `https://sertse-grain-hub.web.app` with hard refresh (`Ctrl + Shift + R` / Incognito) and sign in on each device.
+
+
+## Online-Only Mode (`2026.12.25.46-bilingual-clean`)
+- Business state is **not** persisted to `localStorage`.
+- `mergeRemoteCollection` uses Firestore documents exclusively (no offline/stale cache overlay).
+- Operations require an active internet connection and Firebase Auth session.
