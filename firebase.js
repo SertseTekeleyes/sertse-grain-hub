@@ -1,4 +1,4 @@
-// App version: 2026.12.25.48-instant-delete-sync
+// App version: 2026.12.25.51-clean-online
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -16,6 +16,7 @@ import {
   collection,
   getDocs,
   onSnapshot,
+  deleteDoc,
   writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -111,15 +112,24 @@ window.FirebaseSyncBridge = {
     const opType = op?.type || "state_snapshot";
 
     if (opType === "delete_doc" && op.col && op.docId) {
-      const docRef = doc(db, op.col, sanitizeId(op.docId, op.col));
-      batch.delete(docRef);
+      const rawId = String(op.docId).trim();
+      const safeId = sanitizeId(rawId, op.col);
+      try {
+        await deleteDoc(doc(db, op.col, rawId));
+      } catch {}
+      if (safeId !== rawId) {
+        try {
+          await deleteDoc(doc(db, op.col, safeId));
+        } catch {}
+      }
+      batch.delete(doc(db, op.col, safeId));
       batch.set(
         doc(db, "sync_ops", sanitizeId(op.txId, "del")),
         {
           txId: sanitizeId(op.txId, "del"),
           type: "delete_doc",
           col: op.col,
-          docId: op.docId,
+          docId: rawId,
           clientTimestamp: op.clientTimestamp || new Date().toISOString(),
           actor,
           syncedAt: serverTimestamp()
