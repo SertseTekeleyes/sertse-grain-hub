@@ -1,10 +1,18 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.53-auth-fix`  
+Version: `2026.12.25.54-restored-audit-pack`  
 Project ID: `sertse-grain-hub`
 
-## What's Fixed in `2026.12.25.53-auth-fix`
-- **Firebase Auth Login Fix:** Surfaces exact Firebase Auth error codes (`invalid-credential`, `wrong-password`, `too-many-requests`, `network-request-failed`) instead of swallowing them.
-- **Owner Email Pre-fill:** Automatically fills `sertsetekeleyes@gmail.com` when `owner` is selected on the login gate.
-- **Full Bilingual (AM / EN) UI & Data:** Navigation, cards, table headers, grain names, party labels, and statuses translate cleanly.
-- **Device ID & Audit Trail:** Attaches `deviceId`, `deviceLabel`, `actorRole`, `actorEmail`, and `updatedAtIso` on logs and mutations.
+## Included Files
+- `index.html`: Single-file web app (Dashboard, POS, Purchases, Returns, Baltina, Inventory, Credits & Legacy/Old Credits, Brokers, Logs, Settings, AM/EN i18n, Print/PDF previews, CSV/JSON backups).
+- `firebase.js`: Firebase Modular SDK v10 (`10.14.1`) Auth + Firestore direct `deleteDoc` / `writeBatch` + snapshot pull & real-time listener bridge.
+- `firebase.json`: Hosting security/cache headers (CSP, HSTS, X-Frame-Options) + Firestore `rules` and `indexes` wiring.
+- `firestore.rules`: Role-based security rules (verified owner `sertsetekeleyes@gmail.com` with `email_verified == true` + collection allowlists).
+- `firestore.indexes.json`: Firestore composite index configuration.
+- `SECURITY_AUDIT.md`: Security notes and deployment checklist.
+
+## Deployment
+1. Extract `sertse-grain-hub-v2026.12.25.54-restored-audit-pack.zip` and upload all files to GitHub (`main`).
+2. Publish `firestore.rules` in Firebase Console -> **Firestore Database -> Rules** (or run `firebase deploy --only firestore:rules`).
+3. Confirm `sertsetekeleyes@gmail.com` is verified in Firebase Authentication.
+4. Open `https://sertse-grain-hub.web.app` with hard refresh and sign in.

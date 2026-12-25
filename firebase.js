@@ -1,4 +1,4 @@
-// App version: 2026.12.25.53-auth-fix
+// App version: 2026.12.25.54-restored-audit-pack
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -114,13 +114,9 @@ window.FirebaseSyncBridge = {
     if (opType === "delete_doc" && op.col && op.docId) {
       const rawId = String(op.docId).trim();
       const safeId = sanitizeId(rawId, op.col);
-      try {
-        await deleteDoc(doc(db, op.col, rawId));
-      } catch {}
+      try { await deleteDoc(doc(db, op.col, rawId)); } catch {}
       if (safeId !== rawId) {
-        try {
-          await deleteDoc(doc(db, op.col, safeId));
-        } catch {}
+        try { await deleteDoc(doc(db, op.col, safeId)); } catch {}
       }
       batch.delete(doc(db, op.col, safeId));
       batch.set(
