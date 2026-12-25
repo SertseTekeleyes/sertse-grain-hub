@@ -794,335 +794,62 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function hasAssistantPerm(key){if(isOwnerLoggedIn||currentAccountRole==='owner')return true;if(currentAccountRole!=='assistant')return false;const rec=getActiveAssistantRecord();return Boolean(rec?.permissions?.[key]);}
     function canAssistantEdit(){return isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('edit'));}
 
-    const AuthAdapter={async signIn(role,email,secret){const cleanSecret=String(secret||'');const cleanEmail=String(email||'').trim().toLowerCase();if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signIn==='function'){try{const authEmail=cleanEmail||(role==='owner'?'sertsetekeleyes@gmail.com':'');const r=await Promise.race([Promise.resolve(window.FirebaseAuthBridge.signIn(role,authEmail,cleanSecret)),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),5000))]);if(r&&r.ok)return r;}catch{}}const secretHash=await hashSecret(cleanSecret);const ownerPin=String(state.ownerPin||'1234');const ownerHash=String(state.ownerPinHash||'');const assistantPin=String(state.assistantPin||'0000');const assistantHash=String(state.assistantPinHash||'');const ownerMatch=ownerHash?(secretHash===ownerHash):(cleanSecret===ownerPin);if(role==='owner'&&ownerMatch){if(!ownerHash&&cleanSecret)state.ownerPinHash=secretHash;return{ok:true,role:'owner',email:cleanEmail||'sertsetekeleyes@gmail.com'};}if(role==='assistant'){const matched=(state.assistants||[]).find(a=>{const emailOk=!cleanEmail||String(a.email||'').trim().toLowerCase()===cleanEmail;const passOk=a.passwordHash?(secretHash===a.passwordHash):(String(a.password||'')===cleanSecret);return emailOk&&passOk;});if(matched){if(!matched.passwordHash&&cleanSecret)matched.passwordHash=secretHash;return{ok:true,role:'assistant',email:matched.email,assistantId:matched.id,permissions:{...defaultAssistantPerms(),...(matched.permissions||{})}};};const asstMatch=assistantHash?(secretHash===assistantHash):(cleanSecret===assistantPin);if(asstMatch){if(!assistantHash&&cleanSecret)state.assistantPinHash=secretHash;return{ok:true,role:'assistant',email:cleanEmail||'assistant@sertse.local',assistantId:null,permissions:defaultAssistantPerms()};}}return{ok:false,error:'የተሳሳተ አካውንት ወይም PIN ነው'};}};
-
-    function updateRoleUI(){const chip=document.getElementById('role-chip-label');const pill=document.getElementById('settings-role-pill');const asstPanel=document.getElementById('assistant-settings-panel');const logsNav=document.getElementById('desktop-logs-nav-btn');if(chip)chip.textContent=currentAccountRole==='owner'?'ኦነር':currentAccountRole==='assistant'?'አሲስታንት':'ግባ';const canViewLogs=isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('logs'));if(logsNav)logsNav.style.display=canViewLogs?'':'none';if(currentView==='logs'&&!canViewLogs)switchView('dashboard');if(pill){const rec=getActiveAssistantRecord();const name=rec?.name||state.assistantPrefs?.name||'ረዳት';pill.textContent=currentAccountRole==='owner'?`🔓 ኦነር (${currentAccountEmail||'Owner'}) — ኤዲት ክፍት`:currentAccountRole==='assistant'?`👤 አሲስታንት (${name}) — ${canAssistantEdit()?'ኤዲት ተፈቅዷል':'ኤዲት ተቆልፏል'}`:'🔒 Guest';pill.className=`pill ${currentAccountRole==='owner'?'ok':''}`;}const mgr=document.getElementById('owner-assistant-manager-card');if(mgr)mgr.style.display=isOwnerLoggedIn?'':'none';if(asstPanel){asstPanel.style.display=currentAccountRole==='assistant'?'':'none';const ni=document.getElementById('asst-name-input');const us=document.getElementById('asst-unit-pref');if(ni)ni.value=state.assistantPrefs?.name||'ረዳት';if(us)us.value=state.assistantPrefs?.defaultUnit||'quintal';}const fb=document.getElementById('fb-project-id');const ep=document.getElementById('sync-endpoint-input');if(fb&&document.activeElement!==fb)fb.value=state.firebaseProjectId||'';if(ep&&document.activeElement!==ep)ep.value=state.syncEndpoint||'/api/grain-state';
-      const tabMap={pos:'sales',purchases:'purchases',returns:'returns',baltina:'baltina',inventory:'inventory',credits:'credits',brokers:'brokers',logs:'logs',settings:'settings'};
-      document.querySelectorAll('.nav-btn[data-view], .bnav-btn[data-view]').forEach(btn=>{
-        const v=btn.dataset.view;
-        if(currentAccountRole==='assistant'&&tabMap[v]){
-          btn.style.display=hasAssistantPerm(tabMap[v])?'':'none';
-        } else if(v!=='logs'){
-          btn.style.display='';
-        }
-      });
-      const setCard=document.querySelector('#view-settings .grid-2 .card:first-child');
-      if(setCard)setCard.style.opacity=(currentAccountRole==='assistant'&&!hasAssistantPerm('settings'))?'0.6':'';
-    }
-    function saveAssistantPrefs(){state.assistantPrefs={name:(document.getElementById('asst-name-input')?.value||'ረዳት').trim(),defaultUnit:document.getElementById('asst-unit-pref')?.value||'quintal'};queueMetaSync('assistant_prefs');updateRoleUI();}
-    function saveFirebaseMeta(){state.firebaseProjectId=(document.getElementById('fb-project-id')?.value||'').trim();state.syncEndpoint=(document.getElementById('sync-endpoint-input')?.value||'/api/grain-state').trim()||'/api/grain-state';queueMetaSync('firebase_meta');}
-    async function submitSettingsLogin(e){e.preventDefault();const role=document.getElementById('set-login-role')?.value||'owner';const email=(document.getElementById('set-login-email')?.value||'').trim();const pin=(document.getElementById('set-login-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){toast(res?.error||'የተሳሳተ PIN ነው');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';document.getElementById('set-login-pin').value='';updateRoleUI();renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
-    function logoutOwner(){isOwnerLoggedIn=false;currentAccountRole='guest';currentAccountEmail='';currentAssistantId=null;if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signOut==='function'){try{Promise.resolve(window.FirebaseAuthBridge.signOut()).catch(()=>{});}catch{}}updateRoleUI();renderAll();showLoginGate();toast('ከአካውንት ወጥተዋል');}
-    function showLoginGate(prefillRole){const g=document.getElementById('login-gate');if(prefillRole)document.getElementById('gate-role').value=prefillRole;document.getElementById('gate-pin').value='';const err=document.getElementById('gate-login-error');err.textContent='';err.classList.remove('show');g.classList.remove('hidden');}
-    function hideLoginGate(){const g=document.getElementById('login-gate');if(g)g.classList.add('hidden');} window.hideLoginGate=hideLoginGate;
-    async function submitGateLogin(e){e.preventDefault();const role=document.getElementById('gate-role')?.value||'owner';const email=(document.getElementById('gate-email')?.value||'').trim();const pin=(document.getElementById('gate-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){const err=document.getElementById('gate-login-error');err.textContent=res?.error||'የተሳሳተ አካውንት ወይም PIN ነው';err.classList.add('show');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';hideLoginGate();updateRoleUI();if(window.FirebaseSyncBridge&&typeof window.FirebaseSyncBridge.pullSnapshot==='function'){window.FirebaseSyncBridge.pullSnapshot().then(p=>{if(p&&p.ok&&p.hasAnyDoc&&typeof window.applyFirebaseSnapshot==='function')window.applyFirebaseSnapshot(p.data);}).catch(()=>{});}renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
-    function openChangeOwnerPinModal(){if(!isOwnerLoggedIn){switchView('settings');toast('መጀመሪያ በኦነር አካውንት ይግቡ');return;}openModal('🔑 የPIN ቅንብር',`<div class="form-grid"><div class="field"><label>አዲስ የኦነር PIN</label><input type="password" id="new-owner-pin" maxlength="12" value="${esc(state.ownerPin||'1234')}" /></div><div class="field"><label>አዲስ የአሲስታንት PIN</label><input type="password" id="new-assistant-pin" maxlength="12" value="${esc(state.assistantPin||'0000')}" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveNewOwnerPin()">አስቀምጥ</button>`);}
-    function saveNewOwnerPin(){const o=document.getElementById('new-owner-pin')?.value.trim();const a=document.getElementById('new-assistant-pin')?.value.trim();if(o.length<4||a.length<4){toast('PIN ቢያንስ 4 ቁምፊ መሆን አለበት');return;}state.ownerPin=o;state.assistantPin=a;(async()=>{state.ownerPinHash=await hashSecret(o);state.assistantPinHash=await hashSecret(a);saveState();})();queueMetaSync('pin_change');closeModal();toast('PIN ተቀይሯል');}
-    function renderOwnerActions(editCall,deleteCall){const canEdit=canAssistantEdit();const canDel=isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('delete'));if(!canEdit&&!canDel)return `<button type="button" class="btn btn-sm" onclick="switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');">🔒 ፍቃድ የለም</button>`;return `${canEdit?`<button type="button" class="btn btn-sm btn-soft" onclick="${editCall}">✏️</button>`:''} ${canDel?`<button type="button" class="btn btn-sm btn-danger" onclick="${deleteCall}">🗑️</button>`:''}`.trim();}
-
-    const HUB_COLS = ['grains','purchases','sales','baltinaBatches','returns','customerCredits','supplierCredits','oldCredits','brokers','logs','assistants'];
-    const DEVICE_ID_KEY = 'sertse_device_id_v1';
-    function getDeviceId(){
-      try {
-        let id = localStorage.getItem(DEVICE_ID_KEY);
-        if (!id) { id = 'dev-' + Math.random().toString(36).slice(2,10); localStorage.setItem(DEVICE_ID_KEY, id); }
-        return id;
-      } catch { return 'dev-local'; }
-    }
-    function ensureDeletedIds(){
-      if (!state.deletedIds || typeof state.deletedIds !== 'object') state.deletedIds = {};
-      HUB_COLS.forEach(c => {
-        if (!state.deletedIds[c] || typeof state.deletedIds[c] !== 'object') state.deletedIds[c] = {};
-      });
-      return state.deletedIds;
-    }
-    function enqueueSyncOp(op, deferFlush){
-      if (!op) return;
-      state.syncQueue = [];
-      state.pendingSync = null;
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        notifyOfflineWait('ለውጥ');
-        return;
-      }
-      if (!deferFlush) {
-        strictOnlineCommit(op, op.type === 'delete_doc' ? 'መሰረዝ' : 'ማስተካከል');
-      }
-    }
-    function queueUpsert(col, docObj, deferFlush){
-      if (!docObj || !docObj.id) return;
-      const docId = String(docObj.id);
-      if (state.deletedIds && state.deletedIds[col]) delete state.deletedIds[col][docId];
-      enqueueSyncOp({
-        type: 'upsert_doc',
-        col,
-        docId,
-        doc: JSON.parse(JSON.stringify(docObj)),
-        txId: `upsert-${col}-${docId}-${Date.now()}-${Math.random().toString(36).slice(2,6)}`
-      }, deferFlush);
-    }
-    function queueDeleteDoc(col, docId, deferFlush){
-      if (!col || !docId) return;
-      const idStr = String(docId);
-      ensureDeletedIds()[col][idStr] = new Date().toISOString();
-      enqueueSyncOp({
-        type: 'delete_doc',
-        col,
-        docId: idStr,
-        txId: `del-${col}-${idStr}-${Date.now()}`
-      }, deferFlush);
-    }
-    function queueMetaSync(reason){
-      enqueueSyncOp({
-        type: 'meta_sync',
-        txId: `meta-${Date.now()}`,
-        reason: reason || 'settings_update',
-        payload: {
-          ownerPin: state.ownerPin,
-          assistantPin: state.assistantPin,
-          assistantPrefs: state.assistantPrefs,
-          firebaseProjectId: state.firebaseProjectId,
-          syncEndpoint: state.syncEndpoint,
-          banks: state.banks,
-          categories: state.categories
-        }
-      });
-    }
-    function syncGrainById(grainId, deferFlush){
-      if (!grainId) return;
-      const g = (state.grains || []).find(x => x.id === grainId);
-      if (g) queueUpsert('grains', g, deferFlush);
-    }
-    async function pushOpToBackend(op){
-      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function') {
-        return await window.FirebaseSyncBridge.pushOp(op);
-      }
-      const ep = (state.syncEndpoint || '').trim();
-      if (!ep || ep === '/api/grain-state') return { ok: false, reason: 'no_bridge_configured' };
-      const res = await fetch(ep, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ op, deviceId: getDeviceId(), actorRole: currentAccountRole, actorEmail: currentAccountEmail })
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return { ok: true };
-    }
-    let _flushingSync = false;
-    async function flushSyncQueue(showToastOnEmpty){
-      if (_flushingSync) return;
-      const sPill = document.getElementById('settings-sync-result');
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        if (sPill) sPill.textContent = 'Offline';
-        notifyOfflineWait('ማመሳሰል');
-        return;
-      }
-      const hasBridge = Boolean(window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pullSnapshot === 'function');
-      if (!hasBridge) {
-        if (sPill) sPill.textContent = 'No Cloud';
-        return;
-      }
-      _flushingSync = true;
-      try {
-        const snapshotQueue = Array.isArray(state.syncQueue) ? [...state.syncQueue] : [];
-        let notAuth = false;
-        for (const op of snapshotQueue) {
-          try {
-            const r = await pushOpToBackend(op);
-            if (!r || !r.ok) {
-              if (r && r.reason === 'not_authenticated') notAuth = true;
+    const AuthAdapter={async signIn(role,email,secret){
+      const cleanSecret=String(secret||'');
+      const cleanEmail=String(email||'').trim().toLowerCase()||(role==='owner'?'sertsetekeleyes@gmail.com':'');
+      if(!cleanSecret){return{ok:false,error:currentLang==='en'?'Please enter your password or PIN':'እባክዎ ፓስወርድ ወይም PIN ያስገቡ'};}
+      if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signIn==='function'){
+        try{
+          const r=await Promise.race([
+            Promise.resolve(window.FirebaseAuthBridge.signIn(role,cleanEmail,cleanSecret)),
+            new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))
+          ]);
+          if(r&&r.ok)return r;
+          if(r&&r.error){
+            const errCode=String(r.error);
+            if(/auth\/invalid-credential|auth\/wrong-password|auth\/user-not-found|invalid-login-credentials/i.test(errCode)){
+              return{ok:false,error:currentLang==='en'?'Invalid email or password':'የተሳሳተ ኢሜይል ወይም ፓስወርድ ነው'};
             }
-          } catch {}
-        }
-        state.syncQueue = [];
-        state.pendingSync = null;
-        const pulled = await window.FirebaseSyncBridge.pullSnapshot();
-        if (pulled && pulled.ok && pulled.hasAnyDoc && typeof window.applyFirebaseSnapshot === 'function') {
-          window.applyFirebaseSnapshot(pulled.data);
-        }
-        if (sPill) sPill.textContent = notAuth ? 'Auth Required' : (currentLang === 'en' ? 'Online Synced' : 'ኦንላይን ተመሳስሏል');
-        if (!notAuth) {
-          if (snapshotQueue.length > 0 || showToastOnEmpty) {
-            notifySentSuccess(snapshotQueue.length ? `${snapshotQueue.length} ለውጥ` : 'ቀጥታ ከዳታቤዝ');
+            if(/auth\/too-many-requests/i.test(errCode)){
+              return{ok:false,error:currentLang==='en'?'Too many attempts. Please wait and try again.':'ብዙ ሙከራ ተደርጓል። ትንሽ ጠብቀው ይሞክሩ።'};
+            }
+            if(/auth\/network-request-failed|timeout/i.test(errCode)){
+              return{ok:false,error:currentLang==='en'?'Network error. Check internet connection.':'የኢንተርኔት ግንኙነት ችግር አለ።'};
+            }
+            return{ok:false,error:errCode};
           }
-        } else if (showToastOnEmpty) {
-          const m = currentLang === 'en' ? 'Sign in with Firebase account to load database' : 'ዳታቤዝ ለማንበብ በFirebase አካውንት ይግቡ';
-          setNetBanner('err', m);
-          toast(m);
+        }catch(e){
+          return{ok:false,error:currentLang==='en'?'Firebase Auth connection failed':'ከFirebase Auth ጋር መገናኘት አልተቻለም'};
         }
-      } finally {
-        _flushingSync = false;
       }
-    }
-    const _recentDeleted = new Map();
-    const PERSIST_DEL_KEY = 'sertse_deleted_ids_v1';
-    function getPersistedDeletes(){
-      try {
-        const raw = localStorage.getItem(PERSIST_DEL_KEY);
-        const obj = raw ? JSON.parse(raw) : {};
-        return (obj && typeof obj === 'object') ? obj : {};
-      } catch { return {}; }
-    }
-    function setPersistedDelete(col, docId, active){
-      try {
-        const obj = getPersistedDeletes();
-        obj[col] = obj[col] || {};
-        if (active) obj[col][String(docId)] = Date.now();
-        else delete obj[col][String(docId)];
-        localStorage.setItem(PERSIST_DEL_KEY, JSON.stringify(obj));
-      } catch {}
-    }
-    function markRecentlyDeleted(col, docId){
-      const key = `${col}:${String(docId)}`;
-      _recentDeleted.set(key, Date.now() + 120000);
-      setPersistedDelete(col, docId, true);
-    }
-    function clearRecentlyDeleted(col, docId){
-      const key = `${col}:${String(docId)}`;
-      _recentDeleted.delete(key);
-      setPersistedDelete(col, docId, false);
-    }
-    function isRecentlyDeleted(col, docId){
-      const idStr = String(docId);
-      const key = `${col}:${idStr}`;
-      const exp = _recentDeleted.get(key);
-      if (exp && Date.now() <= exp) return true;
-      const persisted = getPersistedDeletes();
-      const ts = persisted[col]?.[idStr];
-      if (ts && (Date.now() - Number(ts)) < 86400000) return true;
-      return false;
-    }
-    function pruneConfirmedDeletes(col, remoteRows){
-      try {
-        const obj = getPersistedDeletes();
-        const colMap = obj[col];
-        if (!colMap || typeof colMap !== 'object') return;
-        const remoteIds = new Set((remoteRows || []).filter(r => r && r.id).map(r => String(r.id)));
-        let changed = false;
-        for (const idStr of Object.keys(colMap)) {
-          if (!remoteIds.has(idStr)) {
-            delete colMap[idStr];
-            _recentDeleted.delete(`${col}:${idStr}`);
-            changed = true;
-          }
-        }
-        if (changed) localStorage.setItem(PERSIST_DEL_KEY, JSON.stringify(obj));
-      } catch {}
-    }
-    function mergeRemoteCollection(col, remoteRows){
-      if (!Array.isArray(remoteRows)) return;
-      pruneConfirmedDeletes(col, remoteRows);
-      const map = new Map();
-      for (const r of remoteRows) {
-        if (!r || !r.id) continue;
-        const idStr = String(r.id);
-        if (isRecentlyDeleted(col, idStr)) continue;
-        map.set(idStr, r);
+      const secretHash=await hashSecret(cleanSecret);
+      const ownerPin=String(state.ownerPin||'1234');
+      const ownerHash=String(state.ownerPinHash||'');
+      const assistantPin=String(state.assistantPin||'0000');
+      const assistantHash=String(state.assistantPinHash||'');
+      const ownerMatch=ownerHash?(secretHash===ownerHash):(cleanSecret===ownerPin);
+      if(role==='owner'&&ownerMatch){
+        if(!ownerHash&&cleanSecret)state.ownerPinHash=secretHash;
+        return{ok:true,role:'owner',email:cleanEmail||'sertsetekeleyes@gmail.com'};
       }
-      state[col] = Array.from(map.values());
-    }
-        async function pingFirestoreOnline(timeoutMs = 2800){
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-      try {
-        const res = await fetch('https://firestore.googleapis.com/v1/projects/sertse-grain-hub/databases/(default)/documents', {
-          method: 'GET',
-          mode: 'cors',
-          cache: 'no-store',
-          signal: ctrl ? ctrl.signal : undefined
+      if(role==='assistant'){
+        const matched=(state.assistants||[]).find(a=>{
+          const emailOk=!cleanEmail||String(a.email||'').trim().toLowerCase()===cleanEmail;
+          const passOk=a.passwordHash?(secretHash===a.passwordHash):(String(a.password||'')===cleanSecret);
+          return emailOk&&passOk;
         });
-        if (timer) clearTimeout(timer);
-        return res.status > 0;
-      } catch {
-        if (timer) clearTimeout(timer);
-        // Fallback check on Firebase Auth / Hosting endpoint
-        try {
-          const r2 = await fetch('./firebase.js?ping=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
-          return Boolean(r2 && r2.ok);
-        } catch {
-          return false;
+        if(matched){
+          if(!matched.passwordHash&&cleanSecret)matched.passwordHash=secretHash;
+          return{ok:true,role:'assistant',email:matched.email,assistantId:matched.id,permissions:{...defaultAssistantPerms(),...(matched.permissions||{})}};
+        }
+        const asstMatch=assistantHash?(secretHash===assistantHash):(cleanSecret===assistantPin);
+        if(asstMatch){
+          if(!assistantHash&&cleanSecret)state.assistantPinHash=secretHash;
+          return{ok:true,role:'assistant',email:cleanEmail||'assistant@sertse.local',assistantId:null,permissions:defaultAssistantPerms()};
         }
       }
-    }
-
-    async function strictOnlineCommit(op, actionLabel){
-      const lbl = actionLabel || (currentLang === 'en' ? 'Change' : 'ለውጥ');
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        notifyOfflineWait(lbl);
-        return { ok: false, reason: 'offline' };
-      }
-      if (!window.FirebaseSyncBridge || typeof window.FirebaseSyncBridge.pushOp !== 'function') {
-        const m = currentLang === 'en' ? `${lbl} FAILED: Cloud bridge not ready.` : `${lbl} አልተሳካም! የዳታቤዝ ግንኙነት ዝግጁ አይደለም።`;
-        setNetBanner('err', m);
-        toast(m);
-        return { ok: false, reason: 'no_bridge' };
-      }
-      const delays = [0, 350, 800, 1500];
-      let lastErr = '';
-      for (let i = 0; i < delays.length; i++) {
-        if (delays[i] > 0) {
-          setNetBanner('err', currentLang === 'en' ? `Retrying ${lbl} with database (${i}/${delays.length - 1})...` : `ኢንተርኔት እየተሞከረ ነው — ${lbl} እንደገና በመላክ ላይ (${i}/${delays.length - 1})...`);
-          await new Promise(r => setTimeout(r, delays[i]));
-        }
-        const alive = await pingFirestoreOnline(2200);
-        if (!alive && i < delays.length - 1) continue;
-        try {
-          const res = await window.FirebaseSyncBridge.pushOp(op);
-          if (res && res.ok) {
-            notifySentSuccess(lbl);
-            return { ok: true };
-          }
-          if (res && res.reason === 'not_authenticated') {
-            const m = currentLang === 'en' ? `${lbl} FAILED: Please sign in with Firebase Auth.` : `${lbl} አልተሳካም! በFirebase አካውንት ይግቡ።`;
-            setNetBanner('err', m);
-            toast(m);
-            return { ok: false, reason: 'not_authenticated' };
-          }
-          lastErr = res?.error || res?.reason || 'commit_failed';
-        } catch (err) {
-          lastErr = err?.message || 'network_error';
-        }
-      }
-      const failMsg = currentLang === 'en'
-        ? `❌ FAILED: ${lbl} was NOT applied in database (${lastErr || 'no response'}).`
-        : `❌ አልተሰራም! ${lbl} በዳታቤዝ ላይ አልተቀየረም (${lastErr || 'ምላሽ የለም'})።`;
-      setNetBanner('err', failMsg);
-      toast(failMsg);
-      return { ok: false, reason: lastErr };
-    }
-
-    async function deleteDocAndSync(col, docId){
-      const idStr = String(docId);
-      markRecentlyDeleted(col, idStr);
-      const txId = `del-${col}-${idStr}-${Date.now()}`;
-      const res = await strictOnlineCommit({
-        type: 'delete_doc',
-        col,
-        docId: idStr,
-        txId,
-        deviceId: getDeviceId(),
-        clientTimestamp: new Date().toISOString()
-      }, currentLang === 'en' ? 'Delete' : 'መሰረዝ');
-      if (!res.ok) {
-        clearRecentlyDeleted(col, idStr);
-        if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pullSnapshot === 'function') {
-          try {
-            const pulled = await window.FirebaseSyncBridge.pullSnapshot();
-            if (pulled && pulled.ok && pulled.hasAnyDoc && typeof window.applyFirebaseSnapshot === 'function') {
-              window.applyFirebaseSnapshot(pulled.data);
-            }
-          } catch {}
-        }
-        return false;
-      }
-      return true;
-    }
-    window.applyFirebaseSnapshot = function(data){
-      if (!data || typeof data !== 'object') return;
-      HUB_COLS.forEach(col => { if (Array.isArray(data[col])) mergeRemoteCollection(col, data[col]); });
-      reconcileAllGrainStocks(true);
-      saveState();
-      renderAll();
-    };
+      return{ok:false,error:currentLang==='en'?'Invalid account or PIN':'የተሳሳተ አካውንት ወይም PIN ነው'};
+    }};
     window.applyFirebaseCollection = function(col, rows){
       if (!HUB_COLS.includes(col)) return;
       mergeRemoteCollection(col, rows);
@@ -1151,9 +878,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.52-auth-i18n-device'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.53-auth-fix'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.52-auth-i18n-device');
+      url.searchParams.set('v', '2026.12.25.53-auth-fix');
       window.location.replace(url.toString());
     }
 
@@ -3027,7 +2754,8 @@ function printSmartReport(){
     function renderFirebaseAssistantsTable(){const tb=document.getElementById('fb-assistants-tbody');if(!tb)return;tb.innerHTML=(state.assistants||[]).map(a=>{const p=a.permissions||{};const badges=Object.entries(p).filter(([,v])=>v).map(([k])=>`<span class="badge ${k==='edit'?'b-wheat':'b-ok'}">${esc(k)}</span>`).join(' ')||'<span class="card-sub">ምንም</span>';return `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.email)}</td><td>${badges}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" onclick="editFirebaseAssistant('${a.id}')">✏️</button> <button type="button" class="btn btn-sm btn-danger" onclick="deleteFirebaseAssistant('${a.id}')">🗑️</button></td></tr>`;}).join('')||'<tr><td colspan="5" class="card-sub">ምንም አሲስታንት አልተመዘገበም</td></tr>';}
     function renderAll(){reconcileAllGrainStocks();renderFormSelects();onSaleGrainChange();onPurGrainChange();updateBaltinaPreview();updateRoleUI();renderDashboard();renderHistories();renderReturns();renderBaltina();renderInventory();renderCreditsHub();renderBrokers();renderFirebaseAssistantsTable();renderLogs();if(typeof window.refreshPasswordTargetOptions==='function')window.refreshPasswordTargetOptions();}
     window.renderAll = renderAll;
-    document.addEventListener('DOMContentLoaded',()=>{const nowIso=todayISO();mountEthDatePicker('sale-date-picker','sale-date',nowIso);mountEthDatePicker('pur-date-picker','pur-date',nowIso);mountEthDatePicker('ret-date-picker','ret-date',nowIso);mountEthDatePicker('balt-date-picker','balt-date',nowIso);applyTranslations();updateCreditNameRequirements();renderAll();showLoginGate('owner');if(navigator.onLine){flushSyncQueue(false);}window.addEventListener('resize',()=>{if(currentView==='dashboard')renderDashboard();});});
+    document.addEventListener('DOMContentLoaded',()=>{const nowIso=todayISO();mountEthDatePicker('sale-date-picker','sale-date',nowIso);mountEthDatePicker('pur-date-picker','pur-date',nowIso);mountEthDatePicker('ret-date-picker','ret-date',nowIso);mountEthDatePicker('balt-date-picker','balt-date',nowIso);applyTranslations();updateCreditNameRequirements();renderAll();showLoginGate('owner');
+      (function(){const r=document.getElementById('gate-role'),e=document.getElementById('gate-email');if(r&&e&&r.value==='owner'&&!e.value)e.value='sertsetekeleyes@gmail.com';if(r&&e)r.addEventListener('change',()=>{if(r.value==='owner'&&!e.value)e.value='sertsetekeleyes@gmail.com';else if(r.value==='assistant'&&e.value==='sertsetekeleyes@gmail.com')e.value='';});})();if(navigator.onLine){flushSyncQueue(false);}window.addEventListener('resize',()=>{if(currentView==='dashboard')renderDashboard();});});
 
 (function () {
   function safeFmtEthiopian(d) {
@@ -3254,6 +2982,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.52-auth-i18n-device"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.53-auth-fix"></script>
 </body>
 </html>

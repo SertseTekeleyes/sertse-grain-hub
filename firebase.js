@@ -1,4 +1,4 @@
-// App version: 2026.12.25.52-auth-i18n-device
+// App version: 2026.12.25.53-auth-fix
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -86,7 +86,7 @@ window.FirebaseAuthBridge = {
         uid: cred.user.uid
       };
     } catch (err) {
-      return { ok: false, error: err?.message || "Firebase Auth login failed" };
+      return { ok: false, error: err?.code || err?.message || "Firebase Auth login failed" };
     }
   },
   async signOut() {
