@@ -1,8 +1,9 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.67-backup-restore-fixed`
+Version: `2026.12.25.68-full-ledger-sync`
 Project ID: `sertse-grain-hub`
 
-## Fixes Included in v67
-1. **Excel/CSV Backup & Restore Fixed:** Updated `downloadExcel()` to export full `=== SECTION ===` headers and JSON-encoded columns matching `importUnifiedBackup()`, so saving a CSV backup and re-importing it works cleanly without the "የተሟላ የባክአፕ CSV ፋይል አይደለም" error.
-2. **History-Protected Sale Delete:** Added a guard on `deleteSale()` so sales with active credit or return history are not accidentally wiped, while keeping Old Credits (`oldCredits`) completely standalone and isolated.
+## Fixes Included in v68
+1. **Backup Import + Firestore Sync:** `importUnifiedBackup()` now parses both `=== SECTION ===` and legacy CSV backups, links purchases/sales to inventory (`grains`), reconciles stock, renders all views, and pushes the restored snapshot to Firestore.
+2. **History-Protected Deletes:** `deleteSale()`, `deletePurchase()`, and `deleteBrokerLot()` block direct deletion when credit, return, or split history exists.
+3. **Standalone Old Credits:** `oldCredits` remains completely isolated from inventory, purchases, sales, and brokers.
