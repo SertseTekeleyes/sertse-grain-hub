@@ -1,4 +1,4 @@
-// App version: 2026.12.25.47-delete-fix
+// App version: 2026.12.25.48-instant-delete-sync
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
