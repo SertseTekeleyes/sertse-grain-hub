@@ -1,8 +1,8 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.60-online-live-fixed`
+Version: `2026.12.25.61-login-syntax-verified`
 Project ID: `sertse-grain-hub`
 
-## What Was Fixed
-- **100% Online-Only Firestore Sync:** Login (`submitGateLogin`) now authenticates directly with Firebase Auth, immediately calls `loadLiveFromFirestore()` to read live data from Cloud Firestore, and subscribes to real-time updates.
-- **Full Feature Preservation:** Restored from `v58` so all bilingual AM/EN UI (`I18N`, `GRAIN_NAME_EN`, `applyTranslations`), Device ID/Name audit logging, `revertByDeviceId()`, clean `addLog`, and `importJsonBackup` remain intact.
+## Root Cause Fixed
+- Removed the stray `};` syntax error at the end of `addLog()` in `index.html` that was crashing the entire `<script>` block and preventing `submitGateLogin()` / login from ever running.
+- Kept 100% online-only Firebase Auth + Cloud Firestore real-time sync (`loadLiveFromFirestore()`), bilingual AM/EN UI, Device ID/Name audit logging, and `revertByDeviceId()`.

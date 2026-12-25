@@ -842,7 +842,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         entry.id = logId;
         window.FirebaseSyncBridge.pushOp({type:'upsert_doc',col:'logs',docId:logId,doc:entry,txId:'tx-'+logId}).catch(()=>{});
       }
-    }};
+    }
     
     // === ONLINE-ONLY AUTH & ROLE HELPERS ===
     function defaultAssistantPerms(){return{sales:true,purchases:false,returns:false,baltina:false,inventory:false,credits:false,brokers:false,logs:false,settings:false,edit:false,delete:false};}
@@ -1133,9 +1133,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.60-online-live-fixed'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.61-login-syntax-verified'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.60-online-live-fixed');
+      url.searchParams.set('v', '2026.12.25.61-login-syntax-verified');
       window.location.replace(url.toString());
     }
 
@@ -3210,6 +3210,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.60-online-live-fixed"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.61-login-syntax-verified"></script>
 </body>
 </html>
