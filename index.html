@@ -650,7 +650,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function isEthLeapYear(y){return (Number(y)%4)===3;}
     function ethDaysInMonth(y,m){return Number(m)===13?(isEthLeapYear(y)?6:5):30;}
     function gregorianToEthiopianISO(iso){const norm=normalizeDateISO(iso)||todayISO();const [gy,gm,gd]=norm.split('-').map(Number);const nyDay=isGregLeap(gy+1)?12:11;const nyUTC=Date.UTC(gy,8,nyDay);const curUTC=Date.UTC(gy,gm-1,gd);let ethYear,dayOfYear;if(curUTC>=nyUTC){ethYear=gy-7;dayOfYear=Math.floor((curUTC-nyUTC)/86400000);}else{ethYear=gy-8;const prevNy=isGregLeap(gy)?12:11;dayOfYear=Math.floor((curUTC-Date.UTC(gy-1,8,prevNy))/86400000);}const mIdx=Math.min(12,Math.floor(dayOfYear/30));const day=(dayOfYear%30)+1;return {year:ethYear,month:mIdx+1,day,monthAm:ETH_MONTHS_AM[mIdx],labelAm:`${day} ${ETH_MONTHS_AM[mIdx]} ${ethYear} ዓ.ም`};}
-    fufunction ethiopianToGregorianISO(ey,em,ed){const y=Number(ey)||gregorianToEthiopianISO(todayISO()).year;const m=Math.min(13,Math.max(1,Number(em)||1));const d=Math.min(ethDaysInMonth(y,m),Math.max(1,Number(ed)||1));const gyBase=y+7;const nyDay=isGregLeap(gyBase+1)?12:11;const dt=new Date(Date.UTC(gyBase,8,nyDay)+((m-1)*30+(d-1))*86400000);return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth()+1)}-${pad2(dt.getUTCDate())}`;}   function formatEthiopianDate(iso){return gregorianToEthiopianISO(iso).labelAm;}
+    function ethiopianToGregorianISO(ey,em,ed){const y=Number(ey)||gregorianToEthiopianISO(todayISO()).year;const m=Math.min(13,Math.max(1,Number(em)||1));const d=Math.min(ethDaysInMonth(y,m),Math.max(1,Number(ed)||1));const gyBase=y+7;const nyDay=isGregLeap(gyBase+1)?12:11;const dt=new Date(Date.UTC(gyBase,8,nyDay)+((m-1)*30+(d-1))*86400000);return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth()+1)}-${pad2(dt.getUTCDate())}`;}
     function mountEthDatePicker(containerId,idPrefix,isoValue){const el=document.getElementById(containerId);if(!el)return;const eth=gregorianToEthiopianISO(isoValue||todayISO());const years=[];for(let y=eth.year-5;y<=eth.year+2;y++)years.push(y);const maxDays=ethDaysInMonth(eth.year,eth.month);const curDay=Math.min(maxDays,Math.max(1,eth.day));el.innerHTML=`<div class="eth-date-picker"><select id="${esc(idPrefix)}-d">${Array.from({length:maxDays},(_,i)=>`<option value="${i+1}" ${i+1===curDay?'selected':''}>${i+1}</option>`).join('')}</select><select id="${esc(idPrefix)}-m" onchange="refreshEthDatePickerDays('${esc(idPrefix)}')">${ETH_MONTHS_AM.map((mName,idx)=>`<option value="${idx+1}" ${(idx+1)===eth.month?'selected':''}>${mName}</option>`).join('')}</select><select id="${esc(idPrefix)}-y" onchange="refreshEthDatePickerDays('${esc(idPrefix)}')">${years.map(y=>`<option value="${y}" ${y===eth.year?'selected':''}>${y} ዓ.ም</option>`).join('')}</select></div>`;}
     function refreshEthDatePickerDays(idPrefix){const dSel=document.getElementById(`${idPrefix}-d`),mSel=document.getElementById(`${idPrefix}-m`),ySel=document.getElementById(`${idPrefix}-y`);if(!dSel||!mSel||!ySel)return;const maxDays=ethDaysInMonth(Number(ySel.value),Number(mSel.value));const cur=Math.min(maxDays,Math.max(1,Number(dSel.value)||1));dSel.innerHTML=Array.from({length:maxDays},(_,i)=>`<option value="${i+1}" ${i+1===cur?'selected':''}>${i+1}</option>`).join('');}
     function readEthDatePicker(idPrefix,fallbackIso=todayISO()){const dSel=document.getElementById(`${idPrefix}-d`),mSel=document.getElementById(`${idPrefix}-m`),ySel=document.getElementById(`${idPrefix}-y`);if(!dSel||!mSel||!ySel)return normalizeDateISO(fallbackIso)||todayISO();return ethiopianToGregorianISO(Number(ySel.value),Number(mSel.value),Number(dSel.value));}
@@ -1056,7 +1056,21 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const docId = String(docObj.id);
       if (state.deletedIds && state.deletedIds[col]) delete state.deletedIds[col][docId];
       const op = { type:'upsert_doc', col, docId, doc: JSON.parse(JSON.stringify(docObj)), txId:`upsert-${col}-${docId}-${Date.now()}` };
-      if (window.FirebaseSfunction queueDeleteDoc(col, docId, deferFlush){
+      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function' && navigator.onLine) {
+        window.FirebaseSyncBridge.pushOp(op).then(r => {
+          if (r && r.ok) {
+            if (!deferFlush) toast(currentLang==='en'?'Saved to database ✅':'ዳታቤዝ ላይ ተቀምጧል ✅');
+          } else {
+            toast('Firestore ኤዲት አልተሳካም: ' + (r?.error || r?.reason || 'unknown'));
+          }
+        }).catch(err => {
+          toast('Firestore ስህተት: ' + (err?.code || err?.message || 'permission-denied'));
+        });
+      } else {
+        enqueueSyncOp(op, deferFlush);
+      }
+    }
+    function queueDeleteDoc(col, docId, deferFlush){
       if (!col || !docId) return;
       const idStr = String(docId);
       ensureDeletedIds()[col][idStr] = new Date().toISOString();
@@ -1158,9 +1172,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.62-date-and-crud-fixed'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.63-login-restored-and-verified'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.62-date-and-crud-fixed');
+      url.searchParams.set('v', '2026.12.25.63-login-restored-and-verified');
       window.location.replace(url.toString());
     }
 
@@ -3235,6 +3249,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.62-date-and-crud-fixed"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.63-login-restored-and-verified"></script>
 </body>
 </html>
