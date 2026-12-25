@@ -871,9 +871,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.55-unified-online-clean'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.56-login-fix-complete'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.55-unified-online-clean');
+      url.searchParams.set('v', '2026.12.25.56-login-fix-complete');
       window.location.replace(url.toString());
     }
 
@@ -2950,6 +2950,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.55-unified-online-clean"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.56-login-fix-complete"></script>
 </body>
 </html>
