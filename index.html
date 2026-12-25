@@ -879,9 +879,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.35-clean-sync'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.36-date-rows'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.35-clean-sync');
+      url.searchParams.set('v', '2026.12.25.36-date-rows');
       window.location.replace(url.toString());
     }
 
@@ -1691,29 +1691,67 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       if (tB) tB.textContent = `ጠቅላላ: ${fmtETB(grandTotal)}`;
       if (pB) pB.textContent = `የተከፈለ: ${fmtETB(grandPaid)}`;
       if (rB) rB.textContent = `ቀሪ: ${fmtETB(grandRem)}`;
-      tb.innerHTML = rawList.map(r => {
+
+      const outRows = [];
+      rawList.forEach(r => {
         const tot = Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
         const paid = Number(r.paid || 0);
         const rem = Math.max(0, tot - paid);
-        const itemsSummary = (r.items || []).map(it => `${esc(it.grainName)} (${Number(it.qtyQ || 0).toFixed(2)}ኩ${it.date ? ' · ' + esc(formatEthiopianDate(it.date)) : ''})`).join(', ');
         const isFullyPaid = rem <= 0.01;
         const settleBtnHtml = isFullyPaid ? '' : `<button type="button" class="btn btn-sm btn-primary" title="ክፍያ / ሴትል" onclick="openSettleOldCreditModal('${r.id}')">💵 ክፈል</button>`;
-        return `<tr class="${isFullyPaid ? 'settled-row' : ''}">
-          <td style="white-space:nowrap;">${esc(formatEthiopianDate(r.date))}</td>
-          <td style="white-space:nowrap;">${r.kind==='supplier'?'አቅራቢ':'ደንበኛ'}</td>
-          <td style="white-space:nowrap;"><b>${esc(r.name)}</b></td>
-          <td style="min-width:220px;max-width:420px;white-space:normal;font-size:0.8rem;">${itemsSummary || '--'}</td>
-          <td style="white-space:nowrap;"><b>${fmtETB(tot)}</b></td>
-          <td style="color:var(--ok);font-weight:700;white-space:nowrap;">${fmtETB(paid)}</td>
-          <td style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;">${fmtETB(rem)}</td>
-          <td style="white-space:nowrap;"><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?'✅ ተከፍሏል':'ቀሪ'}</span></td>
-          <td style="white-space:nowrap;">
-            ${settleBtnHtml}
-            <button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው" onclick="previewOldCredit('${r.id}')">👁️</button>
-            ${renderOwnerActions(`openOldCreditModal('${r.id}')`, `deleteOldCredit('${r.id}')`)}
-          </td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="9" class="card-sub">ምንም የድሮ ዱቤ አልተመዘገበም</td></tr>';
+        const actionsHtml = `${settleBtnHtml} <button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው" onclick="previewOldCredit('${r.id}')">👁️</button> ${renderOwnerActions(`openOldCreditModal('${r.id}')`, `deleteOldCredit('${r.id}')`)}`;
+
+        // Group items by date inside this person's record
+        const byDate = new Map();
+        (r.items || []).forEach(it => {
+          const dKey = normalizeDateISO(it.date || r.date || todayISO()) || todayISO();
+          if (!byDate.has(dKey)) byDate.set(dKey, []);
+          byDate.get(dKey).push(it);
+        });
+        // Latest date on top
+        const dateKeys = Array.from(byDate.keys()).sort((a, b) => b.localeCompare(a));
+        if (!dateKeys.length) {
+          outRows.push(`<tr class="${isFullyPaid ? 'settled-row' : ''}">
+            <td style="white-space:nowrap;">${esc(formatEthiopianDate(r.date))}</td>
+            <td style="white-space:nowrap;">${r.kind==='supplier'?'አቅራቢ':'ደንበኛ'}</td>
+            <td style="white-space:nowrap;"><b>${esc(r.name)}</b></td>
+            <td style="white-space:nowrap;">--</td>
+            <td style="white-space:nowrap;"><b>${fmtETB(tot)}</b></td>
+            <td style="color:var(--ok);font-weight:700;white-space:nowrap;">${fmtETB(paid)}</td>
+            <td style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;">${fmtETB(rem)}</td>
+            <td style="white-space:nowrap;"><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?'✅ ተከፍሏል':'ቀሪ'}</span></td>
+            <td style="white-space:nowrap;">${actionsHtml}</td>
+          </tr>`);
+          return;
+        }
+        const span = dateKeys.length;
+        dateKeys.forEach((dKey, idx) => {
+          const dayItems = byDate.get(dKey) || [];
+          const dayText = dayItems.map(it => `${esc(it.grainName)} ${Number(it.qtyQ || 0).toFixed(2)}ኩ`).join(', ');
+          const rowCls = isFullyPaid ? 'settled-row' : '';
+          const borderStyle = idx < span - 1 ? 'border-bottom:1px dashed var(--line);' : '';
+          if (idx === 0) {
+            outRows.push(`<tr class="${rowCls}">
+              <td style="white-space:nowrap;${borderStyle}">${esc(formatEthiopianDate(dKey))}</td>
+              <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;">${r.kind==='supplier'?'አቅራቢ':'ደንበኛ'}</td>
+              <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><b>${esc(r.name)}</b></td>
+              <td style="min-width:180px;white-space:nowrap;font-size:0.82rem;${borderStyle}">${dayText}</td>
+              <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><b>${fmtETB(tot)}</b></td>
+              <td rowspan="${span}" style="color:var(--ok);font-weight:700;white-space:nowrap;vertical-align:middle;">${fmtETB(paid)}</td>
+              <td rowspan="${span}" style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;vertical-align:middle;">${fmtETB(rem)}</td>
+              <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?'✅ ተከፍሏል':'ቀሪ'}</span></td>
+              <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;">${actionsHtml}</td>
+            </tr>`);
+          } else {
+            outRows.push(`<tr class="${rowCls}">
+              <td style="white-space:nowrap;${borderStyle}">${esc(formatEthiopianDate(dKey))}</td>
+              <td style="min-width:180px;white-space:nowrap;font-size:0.82rem;${borderStyle}">${dayText}</td>
+            </tr>`);
+          }
+        });
+      });
+
+      tb.innerHTML = outRows.join('') || '<tr><td colspan="9" class="card-sub">ምንም የድሮ ዱቤ አልተመዘገበም</td></tr>';
     }
     function downloadCreditsCsvTemplate(){
       downloadCsv('sertse_credits_template.csv',[
@@ -2751,6 +2789,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.35-clean-sync"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.36-date-rows"></script>
 </body>
 </html>
