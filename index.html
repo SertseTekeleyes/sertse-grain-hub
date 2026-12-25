@@ -819,17 +819,26 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       if (_flushingSync) return;
       const sPill = document.getElementById('settings-sync-result');
       state.syncQueue = Array.isArray(state.syncQueue) ? state.syncQueue : [];
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const hasBridge = Boolean(window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function');
+      if (typeof navigator !== 'undefined' && !navigator.onLine && !hasBridge) {
         if (sPill) sPill.textContent = 'Pending (Offline)';
-        if (showToastOnEmpty) toast('ኢንተርኔት የለም — በኦፍላይን ተቀምጧል፣ ኢንተርኔት ሲመጣ በራስ-ሰር ሲንክ ይሆናል');
+        if (showToastOnEmpty) toast(currentLang === 'en' ? 'No internet connection' : 'ኢንተርኔት የለም');
         return;
       }
       if (!state.syncQueue.length && state.pendingSync) {
         enqueueSyncOp({ type: 'state_snapshot', txId: 'snap-' + Date.now(), payload: state }, true);
       }
       if (!state.syncQueue.length) {
+        if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pullSnapshot === 'function') {
+          try {
+            const pulled = await window.FirebaseSyncBridge.pullSnapshot();
+            if (pulled && pulled.ok && pulled.hasAnyDoc && typeof window.applyFirebaseSnapshot === 'function') {
+              window.applyFirebaseSnapshot(pulled.data);
+            }
+          } catch {}
+        }
         if (sPill) sPill.textContent = currentLang === 'en' ? 'Synced' : 'ተመሳስሏል';
-        if (showToastOnEmpty) toast(currentLang === 'en' ? 'All data is already synced' : 'ሁሉም ዳታ ቀድሞ ተመሳስሏል');
+        if (showToastOnEmpty) toast(currentLang === 'en' ? 'Synced with database' : 'ከዳታቤዝ ጋር ተመሳስሏል');
         return;
       }
       _flushingSync = true;
@@ -868,7 +877,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         if (pushed > 0) {
           if (showToastOnEmpty) toast(currentLang === 'en' ? `Uploaded ${pushed} item(s) to database` : `${pushed} ሪከርድ ወደ ዳታቤዝ ተልኳል`);
         } else if (showToastOnEmpty) {
-          toast(notAuth ? 'በFirebase አካውንት ሲገቡ ወደ ዳታቤዝ ይላካል (አሁን በሎካል ተቀምጧል)' : 'በኦፍላይን ተቀምጧል፤ ኢንተርኔት ሲመጣ በራስ-ሰር ይላካል');
+          toast(notAuth
+  ? (currentLang === 'en' ? 'Please sign in with your Firebase account to sync with the database' : 'ከዳታቤዝ ጋር ለማመሳሰል በFirebase አካውንት ይግቡ')
+  : (currentLang === 'en' ? 'Sync queued — will retry automatically' : 'ማመሳሰል ተይዟል — እንደገና ይሞክራል'));
         }
       } finally {
         _flushingSync = false;
@@ -928,9 +939,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.39-release'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.41-autosync'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.39-release');
+      url.searchParams.set('v', '2026.12.25.41-autosync');
       window.location.replace(url.toString());
     }
 
@@ -2622,7 +2633,35 @@ function printSmartReport(){
     function openMoreSheet(){openModal('ተጨማሪ መለያዎች',`<div style="display:flex;flex-wrap:wrap;gap:8px;"><button type="button" class="btn" onclick="closeModal();switchView('returns');">↩️ ተመላሽ</button><button type="button" class="btn" onclick="closeModal();switchView('inventory');">📦 ክምችት</button><button type="button" class="btn" onclick="closeModal();switchView('credits');">📒 ዱቤዎች</button>${isOwnerLoggedIn?`<button type="button" class="btn btn-soft" onclick="closeModal();switchView('logs');">📜 የሎግ ሲስተም (መዝገብ)</button>`:''}<button type="button" class="btn btn-primary" onclick="closeModal();switchView('settings');">🛠️ ቅንብሮች & ሎጊን</button></div>`,`<button type="button" class="btn" onclick="closeModal()">ዝጋ</button>`);}
     function setLanguage(lang){currentLang=lang==='en'?'en':'am';localStorage.setItem(LANG_KEY,currentLang);applyTranslations();renderAll();}
     function toggleLanguage(){setLanguage(currentLang==='am'?'en':'am');}
-    function applyTranslations(){const d=I18N[currentLang];document.documentElement.lang=currentLang;document.getElementById('lang-toggle-btn').textContent=currentLang==='am'?'EN':'አማ';document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.getAttribute('data-i18n');if(d[k])el.textContent=d[k];});}
+    function applyTranslations(){
+      const d=I18N[currentLang]||I18N.am;
+      document.documentElement.lang=currentLang;
+      const btn=document.getElementById('lang-toggle-btn');
+      if(btn)btn.textContent=currentLang==='am'?'EN':'አማ';
+      document.querySelectorAll('[data-i18n]').forEach(el=>{
+        const k=el.getAttribute('data-i18n');
+        if(d[k])el.textContent=d[k];
+      });
+      const searchMap={
+        'credit-search': currentLang==='en'?'Search...':'ፈልግ...',
+        'sales-search': currentLang==='en'?'Search (customer/grain)...':'ፈልግ (ደንበኛ/እህል)...',
+        'pur-search': currentLang==='en'?'Search (supplier/grain/origin)...':'ፈልግ (አቅራቢ/እህል/ቦታ)...',
+        'inv-search': currentLang==='en'?'Search grain/origin...':'እህል/ቦታ ፈልግ...'
+      };
+      Object.entries(searchMap).forEach(([id,ph])=>{
+        const el=document.getElementById(id);
+        if(el)el.placeholder=ph;
+      });
+      const paySel=document.getElementById('sales-pay-filter');
+      if(paySel&&paySel.options.length>=4){
+        paySel.options[0].text=currentLang==='en'?'All payments':'ሁሉም ክፍያ';
+        paySel.options[1].text=currentLang==='en'?'Cash / Bank':'ጥሬ/ባንክ';
+        paySel.options[2].text=currentLang==='en'?'Partial':'ከፊል';
+        paySel.options[3].text=currentLang==='en'?'Credit':'ዱቤ';
+      }
+      const cFilterMap={all:currentLang==='en'?'All':'ሁሉም',customer:currentLang==='en'?'Customer':'ደንበኛ',supplier:currentLang==='en'?'Supplier':'አቅራቢ'};
+      document.querySelectorAll('[data-cfilter]').forEach(b=>{if(cFilterMap[b.dataset.cfilter])b.textContent=cFilterMap[b.dataset.cfilter];});
+    }
     function importJsonBackup(event){const file=event.target?.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{state={...defaultState(),...JSON.parse(String(reader.result||'{}'))};saveState();renderAll();toast('ባክአፕ ተመልሷል');}catch{toast('ትክክለኛ JSON ፋይል አይደለም');}};reader.readAsText(file);event.target.value='';}
     function downloadCsv(filename,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();}
     function exportSalesCSV(){downloadCsv('sertse_sales.csv',[['ID','Date','Customer','Grain','Qty(kg)','Total','Paid','PL'],...state.sales.map(s=>[s.id,formatEthiopianDate(s.date),s.customer,s.grainName,s.qtyKg,s.total,s.paid,s.realizedPL])]);}
@@ -2636,6 +2675,7 @@ function printSmartReport(){
     function deleteFirebaseAssistant(id){if(!isOwnerLoggedIn)return;state.assistants=(state.assistants||[]).filter(a=>a.id!==id);queueDeleteDoc('assistants',id);saveState();renderFirebaseAssistantsTable();toast('አሲስታንት ተሰርዟል');}
     function renderFirebaseAssistantsTable(){const tb=document.getElementById('fb-assistants-tbody');if(!tb)return;tb.innerHTML=(state.assistants||[]).map(a=>{const p=a.permissions||{};const badges=Object.entries(p).filter(([,v])=>v).map(([k])=>`<span class="badge ${k==='edit'?'b-wheat':'b-ok'}">${esc(k)}</span>`).join(' ')||'<span class="card-sub">ምንም</span>';return `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.email)}</td><td>${badges}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" onclick="editFirebaseAssistant('${a.id}')">✏️</button> <button type="button" class="btn btn-sm btn-danger" onclick="deleteFirebaseAssistant('${a.id}')">🗑️</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="card-sub">ምንም አሲስታንት አልተመዘገበም</td></tr>';}
     function renderAll(){reconcileAllGrainStocks();renderFormSelects();onSaleGrainChange();onPurGrainChange();updateBaltinaPreview();updateRoleUI();renderDashboard();renderHistories();renderReturns();renderBaltina();renderInventory();renderCreditsHub();renderBrokers();renderFirebaseAssistantsTable();renderLogs();if(typeof window.refreshPasswordTargetOptions==='function')window.refreshPasswordTargetOptions();}
+    window.renderAll = renderAll;
     document.addEventListener('DOMContentLoaded',()=>{const nowIso=todayISO();mountEthDatePicker('sale-date-picker','sale-date',nowIso);mountEthDatePicker('pur-date-picker','pur-date',nowIso);mountEthDatePicker('ret-date-picker','ret-date',nowIso);mountEthDatePicker('balt-date-picker','balt-date',nowIso);applyTranslations();updateCreditNameRequirements();renderAll();showLoginGate('owner');setTimeout(()=>{if(Array.isArray(state.syncQueue)&&state.syncQueue.length&&navigator.onLine)flushSyncQueue(false);},1200);window.addEventListener('resize',()=>{if(currentView==='dashboard')renderDashboard();});});
 
 (function () {
@@ -2863,6 +2903,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.39-release"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.41-autosync"></script>
 </body>
 </html>
