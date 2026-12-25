@@ -1119,9 +1119,14 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
           await new Promise(res => setTimeout(res, 350 * attempt));
         }
       }
-      const errMsg = currentLang === 'en'
-        ? `Failed to ${actionLabel} on database (${lastErr}). Please check internet.`
-        : `ዳታቤዝ ላይ ${actionLabel} አልተሳካም (${lastErr})። ኢንተርኔትዎን ያረጋግጡ።`;
+      const isPerm = /permission-denied|PERMISSION_DENIED/i.test(String(lastErr || ''));
+      const errMsg = isPerm
+        ? (currentLang === 'en'
+            ? `Database permission denied (${lastErr}). Please deploy the updated firestore.rules and make sure you are logged in as Owner.`
+            : `ዳታቤዝ ላይ ${actionLabel} አልተፈቀደም (${lastErr})። እባክዎ አዲሱን firestore.rules ዲፕሎይ ያድርጉና በኦነር አካውንት መግባትዎን ያረጋግጡ።`)
+        : (currentLang === 'en'
+            ? `Failed to ${actionLabel} on database (${lastErr}). Please check internet.`
+            : `ዳታቤዝ ላይ ${actionLabel} አልተሳካም (${lastErr})። ኢንተርኔትዎን ያረጋግጡ።`);
       setNetBanner('err', errMsg);
       toast(errMsg);
       return { ok: false, error: lastErr };
@@ -1228,9 +1233,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.64-clean-online-fixed'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.65-firestore-rules-fixed'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.64-clean-online-fixed');
+      url.searchParams.set('v', '2026.12.25.65-firestore-rules-fixed');
       window.location.replace(url.toString());
     }
 
@@ -3305,6 +3310,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.64-clean-online-fixed"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.65-firestore-rules-fixed"></script>
 </body>
 </html>
