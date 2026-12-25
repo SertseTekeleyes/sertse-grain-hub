@@ -871,9 +871,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.56-login-fix-complete'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.58-clean-zip-ready'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.56-login-fix-complete');
+      url.searchParams.set('v', '2026.12.25.58-clean-zip-ready');
       window.location.replace(url.toString());
     }
 
@@ -2709,8 +2709,6 @@ function printSmartReport(){
       });
     }
     function importJsonBackup(event){const file=event.target?.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{state={...defaultState(),...JSON.parse(String(reader.result||"{}"))};saveState();renderAll();toast("ባክአፕ ተመልሷል");}catch{toast("ትክክለኛ JSON ፋይል አይደለም");}};reader.readAsText(file);event.target.value="";}
-'))};saveState();renderAll();toast('ባክአፕ ተመልሷል');}catch{toast('ትክክለኛ JSON ፋይል አይደለም');}};reader.readAsText(file);event.target.value='';}
-    function downloadCsv(filename,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();}
     function exportSalesCSV(){downloadCsv('sertse_sales.csv',[['ID','Date','Customer','Grain','Qty(kg)','Total','Paid','PL'],...state.sales.map(s=>[s.id,formatEthiopianDate(s.date),s.customer,s.grainName,s.qtyKg,s.total,s.paid,s.realizedPL])]);}
     function exportPurchasesCSV(){downloadCsv('sertse_purchases.csv',[['ID','Date','Supplier','Origin','Grain','Qty(kg)','Total','Paid'],...state.purchases.map(p=>[p.id,formatEthiopianDate(p.date),p.supplier,p.origin||'',p.grainName,p.qtyKg,p.total,p.paid])]);}
     function openModal(title,body,foot){document.getElementById('modal-title').textContent=title;document.getElementById('modal-body').innerHTML=body;document.getElementById('modal-foot').innerHTML=foot;document.getElementById('modal-backdrop').classList.add('open');}
@@ -2950,6 +2948,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.56-login-fix-complete"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.58-clean-zip-ready"></script>
 </body>
 </html>
