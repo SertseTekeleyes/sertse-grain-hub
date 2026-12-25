@@ -139,6 +139,10 @@
       .receipt-row { display: flex; justify-content: space-between; gap: 6px; padding: 1.5px 0; }
       .receipt-balance-box { margin-top: 5px; padding: 4px 5px; border: 1px solid #111; background: #f5f5f5; font-weight: 800; font-size: 8pt; text-align: center; }
     }
+  
+    .btn:active:not(:disabled), .topbar-actions .btn:active:not(:disabled) { transform: scale(0.92); filter: brightness(0.85); box-shadow: inset 0 2px 6px rgba(0,0,0,0.28); }
+    .btn.is-pressed { transform: scale(0.92); filter: brightness(0.85); }
+
   </style>
 </head>
 <body>
@@ -731,68 +735,113 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     } catch (e) {}
 
     function saveState(){try{localStorage.removeItem(STORAGE_KEY);}catch{}}
-    function addLog(type,message){state.logs.unshift({ts:new Date().toISOString(),type,message});if(state.logs.length>250)state.logs.length=250;}
-
-    function defaultAssistantPerms(){return{sales:true,purchases:false,returns:false,baltina:false,inventory:false,credits:false,brokers:false,logs:false,settings:false,edit:false,delete:false};}
-    function getActiveAssistantRecord(){if(currentAccountRole!=='assistant')return null;const list=state.assistants||[];if(currentAssistantId){const byId=list.find(a=>a.id===currentAssistantId);if(byId)return byId;}if(currentAccountEmail){const byEmail=list.find(a=>String(a.email||'').toLowerCase()===String(currentAccountEmail).toLowerCase());if(byEmail)return byEmail;}return null;}
-    function hasAssistantPerm(key){if(isOwnerLoggedIn||currentAccountRole==='owner')return true;if(currentAccountRole!=='assistant')return false;const rec=getActiveAssistantRecord();return Boolean(rec?.permissions?.[key]);}
-    function canAssistantEdit(){return isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('edit'));}
-
-    const AuthAdapter={async signIn(role,email,secret){
-      const cleanSecret=String(secret||'');
-      const cleanEmail=String(email||'').trim().toLowerCase()||(role==='owner'?'sertsetekeleyes@gmail.com':'');
-      if(!cleanSecret){return{ok:false,error:currentLang==='en'?'Please enter your password or PIN':'እባክዎ ፓስወርድ ወይም PIN ያስገቡ'};}
-      if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signIn==='function'){
-        try{
-          const r=await Promise.race([
-            Promise.resolve(window.FirebaseAuthBridge.signIn(role,cleanEmail,cleanSecret)),
-            new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))
-          ]);
-          if(r&&r.ok)return r;
-          if(r&&r.error){
-            const errCode=String(r.error);
-            if(/auth\/invalid-credential|auth\/wrong-password|auth\/user-not-found|invalid-login-credentials/i.test(errCode)){
-              return{ok:false,error:currentLang==='en'?'Invalid email or password':'የተሳሳተ ኢሜይል ወይም ፓስወርድ ነው'};
+    
+    function getDeviceInfo(){
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      let os = 'Device';
+      if (/android/i.test(ua)) os = 'Android';
+      else if (/iphone|ipad|ipod/i.test(ua)) os = 'iOS';
+      else if (/windows/i.test(ua)) os = 'Windows';
+      else if (/macintosh|mac os x/i.test(ua)) os = 'Mac';
+      else if (/linux/i.test(ua)) os = 'Linux';
+      let br = 'Browser';
+      if (/edg/i.test(ua)) br = 'Edge';
+      else if (/opr|opera/i.test(ua)) br = 'Opera';
+      else if (/chrome|crios/i.test(ua)) br = 'Chrome';
+      else if (/firefox|fxios/i.test(ua)) br = 'Firefox';
+      else if (/safari/i.test(ua)) br = 'Safari';
+      return { deviceId: getDeviceId(), deviceName: `${os}/${br}` };
+    }
+    function stampRecord(rec, col, action){
+      if (!rec || typeof rec !== 'object') return rec;
+      const info = getDeviceInfo();
+      const prevSnap = rec._auditPrev || null;
+      rec.deviceId = info.deviceId;
+      rec.deviceName = info.deviceName;
+      rec.actorRole = currentAccountRole || 'guest';
+      rec.actorEmail = currentAccountEmail || '';
+      rec.updatedAtIso = new Date().toISOString();
+      if (action === 'edit' && !prevSnap) {
+        rec._auditPrev = JSON.parse(JSON.stringify(rec));
+      }
+      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function' && navigator.onLine) {
+        const txId = `audit-${col}-${rec.id || Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+        window.FirebaseSyncBridge.pushOp({
+          type: 'upsert_doc',
+          col: 'sync_ops',
+          docId: txId,
+          doc: {
+            id: txId,
+            txId,
+            action: action || 'write',
+            targetCol: col,
+            targetId: rec.id || '',
+            deviceId: info.deviceId,
+            deviceName: info.deviceName,
+            actorRole: currentAccountRole || 'guest',
+            actorEmail: currentAccountEmail || '',
+            clientTimestamp: rec.updatedAtIso,
+            snapshot: JSON.parse(JSON.stringify(rec))
+          },
+          txId
+        }).catch(()=>{});
+      }
+      return rec;
+    }
+    function revertByDeviceId(targetDeviceId){
+      if (!isOwnerLoggedIn) { toast('በኦነር አካውንት ብቻ ይቻላል'); return; }
+      const did = String(targetDeviceId || '').trim();
+      if (!did) return;
+      let revertedCount = 0;
+      ['sales','purchases','returns','baltinaBatches','grains','oldCredits','customerCredits','supplierCredits'].forEach(col => {
+        const arr = state[col];
+        if (!Array.isArray(arr)) return;
+        for (let i = arr.length - 1; i >= 0; i--) {
+          const item = arr[i];
+          if (item && String(item.deviceId || '') === did) {
+            if (item._auditPrev && typeof item._auditPrev === 'object') {
+              const restored = JSON.parse(JSON.stringify(item._auditPrev));
+              delete restored._auditPrev;
+              arr[i] = restored;
+              if (window.FirebaseSyncBridge?.pushOp) {
+                window.FirebaseSyncBridge.pushOp({ type:'upsert_doc', col, docId:String(restored.id), doc:restored, txId:'rev-'+Date.now()+'-'+i }).catch(()=>{});
+              }
+              revertedCount++;
+            } else {
+              arr.splice(i, 1);
+              if (window.FirebaseSyncBridge?.pushOp) {
+                window.FirebaseSyncBridge.pushOp({ type:'delete_doc', col, docId:String(item.id), txId:'revdel-'+Date.now()+'-'+i }).catch(()=>{});
+              }
+              revertedCount++;
             }
-            if(/auth\/too-many-requests/i.test(errCode)){
-              return{ok:false,error:currentLang==='en'?'Too many attempts. Please wait and try again.':'ብዙ ሙከራ ተደርጓል። ትንሽ ጠብቀው ይሞክሩ።'};
-            }
-            if(/auth\/network-request-failed|timeout/i.test(errCode)){
-              return{ok:false,error:currentLang==='en'?'Network error. Check internet connection.':'የኢንተርኔት ግንኙነት ችግር አለ።'};
-            }
-            return{ok:false,error:errCode};
           }
-        }catch{
-          return{ok:false,error:currentLang==='en'?'Firebase Auth connection failed':'ከFirebase Auth ጋር መገናኘት አልተቻለም'};
         }
+      });
+      reconcileAllGrainStocks(false);
+      addLog('revert', `Reverted ${revertedCount} change(s) from device ${did}`);
+      renderAll();
+      toast(`ከዲቫይስ ${did} ${revertedCount} ለውጦች ተመልሰዋል ✅`);
+    }
+    window.revertByDeviceId = revertByDeviceId;
+
+    function addLog(type,message){
+      const info = getDeviceInfo();
+      const entry = {
+        ts: new Date().toISOString(),
+        type,
+        message,
+        deviceId: info.deviceId,
+        deviceName: info.deviceName,
+        actorRole: currentAccountRole || 'guest',
+        actorEmail: currentAccountEmail || ''
+      };
+      state.logs.unshift(entry);
+      if(state.logs.length>300)state.logs.length=300;
+      if(window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function' && navigator.onLine){
+        const logId = 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2,6);
+        entry.id = logId;
+        window.FirebaseSyncBridge.pushOp({type:'upsert_doc',col:'logs',docId:logId,doc:entry,txId:'tx-'+logId}).catch(()=>{});
       }
-      const secretHash=await hashSecret(cleanSecret);
-      const ownerPin=String(state.ownerPin||'1234');
-      const ownerHash=String(state.ownerPinHash||'');
-      const assistantPin=String(state.assistantPin||'0000');
-      const assistantHash=String(state.assistantPinHash||'');
-      const ownerMatch=ownerHash?(secretHash===ownerHash):(cleanSecret===ownerPin);
-      if(role==='owner'&&ownerMatch){
-        if(!ownerHash&&cleanSecret)state.ownerPinHash=secretHash;
-        return{ok:true,role:'owner',email:cleanEmail||'sertsetekeleyes@gmail.com'};
-      }
-      if(role==='assistant'){
-        const matched=(state.assistants||[]).find(a=>{
-          const emailOk=!cleanEmail||String(a.email||'').trim().toLowerCase()===cleanEmail;
-          const passOk=a.passwordHash?(secretHash===a.passwordHash):(String(a.password||'')===cleanSecret);
-          return emailOk&&passOk;
-        });
-        if(matched){
-          if(!matched.passwordHash&&cleanSecret)matched.passwordHash=secretHash;
-          return{ok:true,role:'assistant',email:matched.email,assistantId:matched.id,permissions:{...defaultAssistantPerms(),...(matched.permissions||{})}};
-        }
-        const asstMatch=assistantHash?(secretHash===assistantHash):(cleanSecret===assistantPin);
-        if(asstMatch){
-          if(!assistantHash&&cleanSecret)state.assistantPinHash=secretHash;
-          return{ok:true,role:'assistant',email:cleanEmail||'assistant@sertse.local',assistantId:null,permissions:defaultAssistantPerms()};
-        }
-      }
-      return{ok:false,error:currentLang==='en'?'Invalid account or PIN':'የተሳሳተ አካውንት ወይም PIN ነው'};
     }};
     window.applyFirebaseCollection = function(col, rows){
       if (!HUB_COLS.includes(col)) return;
@@ -822,9 +871,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.54-restored-audit-pack'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.55-unified-online-clean'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.54-restored-audit-pack');
+      url.searchParams.set('v', '2026.12.25.55-unified-online-clean');
       window.location.replace(url.toString());
     }
 
@@ -2127,22 +2176,18 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function deleteLogEntry(idx){const filtered=getFilteredLogs();const target=filtered[idx];if(!target)return;state.logs=state.logs.filter(l=>l!==target);saveState();renderLogs();toast('ሎግ ተሰርዟል');}
     function clearAllLogs(){openDeleteConfirmModal({title:'ሁሉንም የሎግ መዝገብ አጽዳ',subtitle:'የተመዘገቡ የሎግ ታሪኮች ይጸዳሉ',onConfirm:()=>{state.logs=[];saveState();renderLogs();toast('የሎግ መዝገብ ጸድቷል');}});}
     function deleteLogsInCustomRange(){let from=readEthDatePicker('lgf',customLogFrom),to=readEthDatePicker('lgt',customLogTo);if(from>to){const t=from;from=to;to=t;}customLogFrom=from;customLogTo=to;openDeleteConfirmModal({title:`ከ ${formatEthiopianDate(from)} እስከ ${formatEthiopianDate(to)} ሎግ አጥፋ`,subtitle:'በዚህ የቀን ክልል ያሉ የሎግ መዝገቦች ይሰረዛሉ',onConfirm:()=>{state.logs=(state.logs||[]).filter(l=>{const d=normalizeDateISO(l.ts);return !(d&&d>=from&&d<=to);});saveState();renderLogs();toast('የተመረጠው የቀን ክልል ሎግ ተሰርዟል');}});}
-    function renderLogs(){const list=getFilteredLogs();const sub=document.getElementById('logs-summary-sub');if(sub)sub.textContent=`${list.length} ሎጎች (${logFilterMode==='today'?'የዛሬ':logFilterMode==='week'?'ሳምንታዊ':logFilterMode==='custom'?formatEthiopianDate(customLogFrom)+' - '+formatEthiopianDate(customLogTo):'ሁሉም'})`;const tb=document.getElementById('logs-tbody');if(!tb)return;tb.innerHTML=list.map((l,idx)=>`<tr><td>${esc(formatEthiopianDate(l.ts))}</td><td><span class="badge b-neutral">${esc(l.type)}</span></td><td>${esc(l.message)}</td><td><button type="button" class="btn btn-sm btn-danger" onclick="deleteLogEntry(${idx})">🗑️</button></td></tr>`).join('')||'<tr><td colspan="4" class="card-sub">ምንም ሎግ የለም</td></tr>';}
-
-        function collectKnownParties(){
-      const map = new Map();
-      const add = (kind, name, phone) => {
-        const clean = String(name || '').trim();
-        if (!clean) return;
-        const k = (kind || 'customer') + '::' + clean.toLowerCase();
-        if (!map.has(k)) map.set(k, { kind: kind || 'customer', name: clean, phone: String(phone || '').trim() });
-      };
-      (state.oldCredits || []).forEach(r => add(r.kind, r.name, r.phone));
-      (state.customerCredits || []).forEach(a => add('customer', a.name, a.phone));
-      (state.supplierCredits || []).forEach(a => add('supplier', a.name, a.phone));
-      (state.sales || []).forEach(s => { if (s.customer && s.customer !== 'ተራ ደንበኛ') add('customer', s.customer, s.phone); });
-      (state.purchases || []).forEach(p => { if (p.supplier && p.supplier !== 'አቅራቢ') add('supplier', p.supplier, p.phone); });
-      return Array.from(map.values());
+    function renderLogs(){
+      const list=getFilteredLogs();
+      const sub=document.getElementById('logs-summary-sub');
+      if(sub)sub.textContent=`${list.length} ሎጎች (${logFilterMode==='today'?'የዛሬ':logFilterMode==='week'?'ሳምንታዊ':logFilterMode==='custom'?formatEthiopianDate(customLogFrom)+' - '+formatEthiopianDate(customLogTo):'ሁሉም'})`;
+      const tb=document.getElementById('logs-tbody');
+      if(!tb)return;
+      tb.innerHTML=list.map((l,idx)=>{
+        const did = esc(l.deviceId||'--');
+        const dname = esc(l.deviceName||'Device');
+        const revBtn = (isOwnerLoggedIn && l.deviceId) ? `<button type="button" class="btn btn-sm btn-soft" title="Revert device changes" onclick="revertByDeviceId('${did}')">↩️</button>` : '';
+        return `<tr><td>${esc(formatEthiopianDate(l.ts))}</td><td><span class="badge b-neutral">${esc(l.type)}</span></td><td>${esc(l.message)}</td><td style="font-size:0.75rem;"><b>${dname}</b><br><span class="card-sub">${did} · ${esc(l.actorEmail||l.actorRole||'')}</span></td><td style="white-space:nowrap;">${revBtn} <button type="button" class="btn btn-sm btn-danger" onclick="deleteLogEntry(${idx})">🗑️</button></td></tr>`;
+      }).join('')||'<tr><td colspan="5" class="card-sub">ምንም ሎግ የለም</td></tr>';
     }
     function refreshSuggestionLists(){
       const gList = document.getElementById('grain-suggestions-list');
@@ -2634,34 +2679,37 @@ function printSmartReport(){
     function toggleLanguage(){setLanguage(currentLang==='am'?'en':'am');}
     function applyTranslations(){
       const d=I18N[currentLang]||I18N.am;
+      const isEn=currentLang==='en';
       document.documentElement.lang=currentLang;
       const btn=document.getElementById('lang-toggle-btn');
-      if(btn)btn.textContent=currentLang==='am'?'EN':'አማ';
+      if(btn)btn.textContent=isEn?'አማ':'EN';
       document.querySelectorAll('[data-i18n]').forEach(el=>{
         const k=el.getAttribute('data-i18n');
         if(d[k])el.textContent=d[k];
       });
-      const searchMap={
-        'credit-search': currentLang==='en'?'Search...':'ፈልግ...',
-        'sales-search': currentLang==='en'?'Search (customer/grain)...':'ፈልግ (ደንበኛ/እህል)...',
-        'pur-search': currentLang==='en'?'Search (supplier/grain/origin)...':'ፈልግ (አቅራቢ/እህል/ቦታ)...',
-        'inv-search': currentLang==='en'?'Search grain/origin...':'እህል/ቦታ ፈልግ...'
+      const setText=(sel,amTxt,enTxt)=>{const el=document.querySelector(sel);if(el)el.textContent=isEn?enTxt:amTxt;};
+      setText('#view-returns .card-title','↩️ የተመላሽ እና የማካካሻ መመዝገቢያ (Returns & Refunds)','↩️ Returns & Refunds');
+      setText('#view-returns .card-sub','ከሽያጭ ወይም ከግዢ የተመለሰ እህል/ገንዘብ ይመዝግቡ፤ ክምችት እና ሂሳብ በራስ-ሰር ይስተካከላሉ።','Record returned grain or refunds; stock and ledgers update automatically.');
+      setText('#view-baltina .card-title','🍲 የባልትና እና ሽሮ ማቀነባበሪያ (Baltina Batch)','🍲 Baltina & Shiro Processing (Batch)');
+      setText('#old-credits-card .card-title','🕰️ የድሮ ዱቤዎች መዝገብ','🕰️ Legacy / Old Credits Ledger');
+      setText('#old-credits-card .card-sub','ከሶፍትዌሩ በፊት የነበሩ የድሮ ዱቤዎች ለብቻቸው እዚህ ይቀመጣሉ፤ ክምችትን፣ ሽያጭን እና ግዢን አይነኩም።','Legacy credits prior to this app are stored separately and do not affect stock or sales.');
+      setText('#view-logs .card-title','የእንቅስቃሴ መዝገብ','Activity Logs');
+      setText('#view-settings .card-title','🔐 የአካውንት ሎጊን እና ሚና መቀየሪያ (Owner / Assistant)','🔐 Account Login & Role Switcher (Owner / Assistant)');
+      const thMap={
+        'ቀን':'Date','ደንበኛ':'Customer','አቅራቢ':'Supplier','እህል':'Grain','ቦታ':'Origin',
+        'መጠን':'Qty','ብዛት':'Qty','ጠቅላላ':'Total','ትርፍ/ኪሳራ':'P/L','ድርጊት':'Action',
+        'አይነት':'Type','ስም':'Name','መዝገብ':'Items','የተከፈለ':'Paid','ቀሪ':'Balance',
+        'ሁኔታ':'Status','የእህል ዝርዝር':'Grain Details','ሂደት':'Process','ገባ / ወጣ':'In / Out',
+        'ወጪዎች':'Expenses','ገለባ':'Husk','ዝርዝር':'Details','መሳሪያ / Device ID':'Device / ID'
       };
-      Object.entries(searchMap).forEach(([id,ph])=>{
-        const el=document.getElementById(id);
-        if(el)el.placeholder=ph;
+      document.querySelectorAll('th').forEach(th=>{
+        if(!th.dataset.amText)th.dataset.amText=th.textContent.trim();
+        const raw=th.dataset.amText;
+        th.textContent=(isEn&&thMap[raw])?thMap[raw]:raw;
       });
-      const paySel=document.getElementById('sales-pay-filter');
-      if(paySel&&paySel.options.length>=4){
-        paySel.options[0].text=currentLang==='en'?'All payments':'ሁሉም ክፍያ';
-        paySel.options[1].text=currentLang==='en'?'Cash / Bank':'ጥሬ/ባንክ';
-        paySel.options[2].text=currentLang==='en'?'Partial':'ከፊል';
-        paySel.options[3].text=currentLang==='en'?'Credit':'ዱቤ';
-      }
-      const cFilterMap={all:currentLang==='en'?'All':'ሁሉም',customer:currentLang==='en'?'Customer':'ደንበኛ',supplier:currentLang==='en'?'Supplier':'አቅራቢ'};
-      document.querySelectorAll('[data-cfilter]').forEach(b=>{if(cFilterMap[b.dataset.cfilter])b.textContent=cFilterMap[b.dataset.cfilter];});
     }
-    function importJsonBackup(event){const file=event.target?.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{state={...defaultState(),...JSON.parse(String(reader.result||'{}'))};saveState();renderAll();toast('ባክአፕ ተመልሷል');}catch{toast('ትክክለኛ JSON ፋይል አይደለም');}};reader.readAsText(file);event.target.value='';}
+    function importJsonBackup(event){const file=event.target?.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{state={...defaultState(),...JSON.parse(String(reader.result||"{}"))};saveState();renderAll();toast("ባክአፕ ተመልሷል");}catch{toast("ትክክለኛ JSON ፋይል አይደለም");}};reader.readAsText(file);event.target.value="";}
+'))};saveState();renderAll();toast('ባክአፕ ተመልሷል');}catch{toast('ትክክለኛ JSON ፋይል አይደለም');}};reader.readAsText(file);event.target.value='';}
     function downloadCsv(filename,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();}
     function exportSalesCSV(){downloadCsv('sertse_sales.csv',[['ID','Date','Customer','Grain','Qty(kg)','Total','Paid','PL'],...state.sales.map(s=>[s.id,formatEthiopianDate(s.date),s.customer,s.grainName,s.qtyKg,s.total,s.paid,s.realizedPL])]);}
     function exportPurchasesCSV(){downloadCsv('sertse_purchases.csv',[['ID','Date','Supplier','Origin','Grain','Qty(kg)','Total','Paid'],...state.purchases.map(p=>[p.id,formatEthiopianDate(p.date),p.supplier,p.origin||'',p.grainName,p.qtyKg,p.total,p.paid])]);}
@@ -2902,6 +2950,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.54-restored-audit-pack"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.55-unified-online-clean"></script>
 </body>
 </html>

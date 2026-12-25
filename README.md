@@ -1,18 +1,10 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.54-restored-audit-pack`  
+Version: `2026.12.25.55-unified-online-clean`  
 Project ID: `sertse-grain-hub`
 
-## Included Files
-- `index.html`: Single-file web app (Dashboard, POS, Purchases, Returns, Baltina, Inventory, Credits & Legacy/Old Credits, Brokers, Logs, Settings, AM/EN i18n, Print/PDF previews, CSV/JSON backups).
-- `firebase.js`: Firebase Modular SDK v10 (`10.14.1`) Auth + Firestore direct `deleteDoc` / `writeBatch` + snapshot pull & real-time listener bridge.
-- `firebase.json`: Hosting security/cache headers (CSP, HSTS, X-Frame-Options) + Firestore `rules` and `indexes` wiring.
-- `firestore.rules`: Role-based security rules (verified owner `sertsetekeleyes@gmail.com` with `email_verified == true` + collection allowlists).
-- `firestore.indexes.json`: Firestore composite index configuration.
-- `SECURITY_AUDIT.md`: Security notes and deployment checklist.
-
-## Deployment
-1. Extract `sertse-grain-hub-v2026.12.25.54-restored-audit-pack.zip` and upload all files to GitHub (`main`).
-2. Publish `firestore.rules` in Firebase Console -> **Firestore Database -> Rules** (or run `firebase deploy --only firestore:rules`).
-3. Confirm `sertsetekeleyes@gmail.com` is verified in Firebase Authentication.
-4. Open `https://sertse-grain-hub.web.app` with hard refresh and sign in.
+## Highlights
+- **Firebase Auth + Direct Firestore Sync:** Uses `deleteDoc` (raw + sanitized ID) and `writeBatch`, surfacing exact Firebase Auth error codes.
+- **Device ID & Device Name Audit + Revert:** Every log and mutation stamps `deviceId`, `deviceName`, `actorRole`, `actorEmail`, and `updatedAtIso`; Owner can revert changes by `deviceId` from Logs.
+- **Full AM/EN Bilingual UI:** Translates navigation, cards, headers, grain names, party labels, and statuses.
+- **Preserved Security Config:** Keeps `firestore.rules` (`email_verified == true` + allowlists + deny-all) and `firebase.json` (CSP, HSTS, X-Frame-Options, cache headers).
