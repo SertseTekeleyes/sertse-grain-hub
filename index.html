@@ -654,6 +654,47 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function mountEthDatePicker(containerId,idPrefix,isoValue){const el=document.getElementById(containerId);if(!el)return;const eth=gregorianToEthiopianISO(isoValue||todayISO());const years=[];for(let y=eth.year-5;y<=eth.year+2;y++)years.push(y);const maxDays=ethDaysInMonth(eth.year,eth.month);const curDay=Math.min(maxDays,Math.max(1,eth.day));el.innerHTML=`<div class="eth-date-picker"><select id="${esc(idPrefix)}-d">${Array.from({length:maxDays},(_,i)=>`<option value="${i+1}" ${i+1===curDay?'selected':''}>${i+1}</option>`).join('')}</select><select id="${esc(idPrefix)}-m" onchange="refreshEthDatePickerDays('${esc(idPrefix)}')">${ETH_MONTHS_AM.map((mName,idx)=>`<option value="${idx+1}" ${(idx+1)===eth.month?'selected':''}>${mName}</option>`).join('')}</select><select id="${esc(idPrefix)}-y" onchange="refreshEthDatePickerDays('${esc(idPrefix)}')">${years.map(y=>`<option value="${y}" ${y===eth.year?'selected':''}>${y} ዓ.ም</option>`).join('')}</select></div>`;}
     function refreshEthDatePickerDays(idPrefix){const dSel=document.getElementById(`${idPrefix}-d`),mSel=document.getElementById(`${idPrefix}-m`),ySel=document.getElementById(`${idPrefix}-y`);if(!dSel||!mSel||!ySel)return;const maxDays=ethDaysInMonth(Number(ySel.value),Number(mSel.value));const cur=Math.min(maxDays,Math.max(1,Number(dSel.value)||1));dSel.innerHTML=Array.from({length:maxDays},(_,i)=>`<option value="${i+1}" ${i+1===cur?'selected':''}>${i+1}</option>`).join('');}
     function readEthDatePicker(idPrefix,fallbackIso=todayISO()){const dSel=document.getElementById(`${idPrefix}-d`),mSel=document.getElementById(`${idPrefix}-m`),ySel=document.getElementById(`${idPrefix}-y`);if(!dSel||!mSel||!ySel)return normalizeDateISO(fallbackIso)||todayISO();return ethiopianToGregorianISO(Number(ySel.value),Number(mSel.value),Number(dSel.value));}
+
+    function formatEthiopianDate(iso){
+      const norm = normalizeDateISO(iso || '');
+      if (!norm) return String(iso || '--');
+      try {
+        if (currentLang === 'en') return norm;
+        return gregorianToEthiopianISO(norm).labelAm;
+      } catch {
+        return norm;
+      }
+    }
+    function collectKnownParties(){
+      const map = new Map();
+      const add = (kind, name, phone) => {
+        const cleanName = String(name || '').trim();
+        if (!cleanName || cleanName === 'ተራ ደንበኛ' || cleanName === 'Walk-in Customer' || cleanName === 'አቅራቢ' || cleanName === 'ደንበኛ') return;
+        const k = `${kind}||${cleanName.toLowerCase()}`;
+        if (!map.has(k)) {
+          map.set(k, { kind, name: cleanName, phone: String(phone || '').trim() });
+        } else if (phone && !map.get(k).phone) {
+          map.get(k).phone = String(phone).trim();
+        }
+      };
+      (state.customerCredits || []).forEach(a => add('customer', a.name, a.phone));
+      (state.supplierCredits || []).forEach(a => add('supplier', a.name, a.phone));
+      (state.oldCredits || []).forEach(a => add(a.kind === 'supplier' ? 'supplier' : 'customer', a.name, a.phone));
+      (state.sales || []).forEach(s => add('customer', s.customer, s.phone));
+      (state.purchases || []).forEach(p => add('supplier', p.supplier, p.phone));
+      return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    function downloadCsv(filename, rows){
+      const csv = '\uFEFF' + (rows || []).map(r =>
+        (r || []).map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')
+      ).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename || `sertse_export_${todayISO()}.csv`;
+      a.click();
+    }
+
     function unitQLabel(){return currentLang==='am'?'ኩ':'Q';}
     function fmtQ(kg){return `${(Number(kg||0)/100).toFixed(2)} ${unitQLabel()}`;}
     function fmtETB(n){const v=Number(n||0);return `${v<0?'-':''}${Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} ${currentLang==='am'?'ብር':'ETB'}`;}
@@ -1051,58 +1092,73 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       state.syncQueue.push({ ...op, deviceId: op.deviceId || getDeviceId(), clientTimestamp: op.clientTimestamp || new Date().toISOString() });
       if (!deferFlush && navigator.onLine) flushSyncQueue(false);
     }
+    async function pushOpWithRetry(op, actionLabel, retries = 3){
+      if (!navigator.onLine) {
+        notifyOfflineWait(actionLabel);
+        return { ok: false, reason: 'offline' };
+      }
+      if (!window.FirebaseSyncBridge || typeof window.FirebaseSyncBridge.pushOp !== 'function') {
+        const msg = currentLang === 'en' ? 'Database bridge not ready. Please refresh.' : 'የዳታቤዝ ግንኙነት ዝግጁ አይደለም። ገጹን ያድሱ።';
+        setNetBanner('err', msg);
+        toast(msg);
+        return { ok: false, reason: 'bridge_missing' };
+      }
+      let lastErr = null;
+      for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+          const r = await window.FirebaseSyncBridge.pushOp(op);
+          if (r && r.ok) {
+            hideNetBanner();
+            return r;
+          }
+          lastErr = r?.error || r?.reason || 'unknown';
+        } catch (err) {
+          lastErr = err?.code || err?.message || 'network_error';
+        }
+        if (attempt < retries) {
+          await new Promise(res => setTimeout(res, 350 * attempt));
+        }
+      }
+      const errMsg = currentLang === 'en'
+        ? `Failed to ${actionLabel} on database (${lastErr}). Please check internet.`
+        : `ዳታቤዝ ላይ ${actionLabel} አልተሳካም (${lastErr})። ኢንተርኔትዎን ያረጋግጡ።`;
+      setNetBanner('err', errMsg);
+      toast(errMsg);
+      return { ok: false, error: lastErr };
+    }
+
     function queueUpsert(col, docObj, deferFlush){
       if (!docObj || !docObj.id) return;
+      if (!navigator.onLine) {
+        notifyOfflineWait(currentLang === 'en' ? 'save/edit' : 'ማስቀመጥ/ማረም');
+        return;
+      }
       const docId = String(docObj.id);
       if (state.deletedIds && state.deletedIds[col]) delete state.deletedIds[col][docId];
       const op = { type:'upsert_doc', col, docId, doc: JSON.parse(JSON.stringify(docObj)), txId:`upsert-${col}-${docId}-${Date.now()}` };
-      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function' && navigator.onLine) {
-        window.FirebaseSyncBridge.pushOp(op).then(r => {
-          if (r && r.ok) {
-            if (!deferFlush) toast(currentLang==='en'?'Saved to database ✅':'ዳታቤዝ ላይ ተቀምጧል ✅');
-          } else {
-            toast('Firestore ኤዲት አልተሳካም: ' + (r?.error || r?.reason || 'unknown'));
-          }
-        }).catch(err => {
-          toast('Firestore ስህተት: ' + (err?.code || err?.message || 'permission-denied'));
-        });
-      } else {
-        enqueueSyncOp(op, deferFlush);
-      }
+      pushOpWithRetry(op, currentLang === 'en' ? 'save/edit' : 'ማስቀመጥ/ማረም', 3).then(r => {
+        if (r && r.ok && !deferFlush) {
+          toast(currentLang === 'en' ? 'Saved directly to database ✅' : 'ቀጥታ ዳታቤዝ ላይ ተቀምጧል ✅');
+        }
+      });
     }
+
     function queueDeleteDoc(col, docId, deferFlush){
       if (!col || !docId) return;
+      if (!navigator.onLine) {
+        notifyOfflineWait(currentLang === 'en' ? 'delete' : 'መሰረዝ');
+        return;
+      }
       const idStr = String(docId);
       ensureDeletedIds()[col][idStr] = new Date().toISOString();
       const op = { type:'delete_doc', col, docId: idStr, txId:`del-${col}-${idStr}-${Date.now()}` };
-      if (window.FirebaseSyncBridge && typeof window.FirebaseSyncBridge.pushOp === 'function' && navigator.onLine) {
-        window.FirebaseSyncBridge.pushOp(op).then(r => {
-          if (r && r.ok) {
-            toast(currentLang==='en'?'Deleted from database ✅':'ከዳታቤዝ ተሰርዟል ✅');
-          } else {
-            toast('Firestore መሰረዝ አልተሳካም: ' + (r?.error || r?.reason || 'unknown'));
-          }
-        }).catch(err => {
-          toast('Firestore መሰረዝ ስህተት: ' + (err?.code || err?.message || 'permission-denied'));
-        });
-      } else {
-        enqueueSyncOp(op, deferFlush);
-      }
-    }st('Firestore ኤዲት አልተሳካም: ' + (r?.error || r?.reason || 'unknown'));
-          }
-        }).catch(err => {
-          toast('Firestore ስህተት: ' + (err?.code || err?.message || 'permission-denied'));
-        });
-      } else {
-        enqueueSyncOp(op, deferFlush);
-      }
+      pushOpWithRetry(op, currentLang === 'en' ? 'delete' : 'መሰረዝ', 3).then(r => {
+        if (r && r.ok) {
+          toast(currentLang === 'en' ? 'Deleted directly from database ✅' : 'ቀጥታ ከዳታቤዝ ተሰርዟል ✅');
+        }
+      });
     }
-    function queueDeleteDoc(col, docId, deferFlush){
-      if (!col || !docId) return;
-      const idStr = String(docId);
-      ensureDeletedIds()[col][idStr] = new Date().toISOString();
-      enqueueSyncOp({ type:'delete_doc', col, docId: idStr, txId:`del-${col}-${idStr}-${Date.now()}` }, deferFlush);
-    }
+
     function queueMetaSync(reason){
       enqueueSyncOp({ type:'meta_sync', txId:`meta-${Date.now()}`, reason: reason||'settings_update', payload:{ ownerPin:state.ownerPin, assistantPin:state.assistantPin, assistantPrefs:state.assistantPrefs, banks:state.banks, categories:state.categories } });
     }
@@ -1172,9 +1228,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.63-login-restored-and-verified'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.64-clean-online-fixed'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.63-login-restored-and-verified');
+      url.searchParams.set('v', '2026.12.25.64-clean-online-fixed');
       window.location.replace(url.toString());
     }
 
@@ -3249,6 +3305,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.63-login-restored-and-verified"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.64-clean-online-fixed"></script>
 </body>
 </html>

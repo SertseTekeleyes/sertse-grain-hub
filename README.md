@@ -1,8 +1,10 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.25.63-login-restored-and-verified`
+Version: `2026.12.25.64-clean-online-fixed`
 Project ID: `sertse-grain-hub`
 
-## Root Cause Fixed in v63
-- Repaired two corrupted lines in `index.html` from the v62 patch (`fufunction ethiopianToGregorianISO` and `FirebaseSfunction queueDeleteDoc`) that were breaking the `<script>` block and preventing `submitGateLogin()` from running.
-- Kept 100% online-only Firebase Auth + Cloud Firestore sync, fixed Ethiopian date conversion (`3 መስከረም 2018 ዓ.ም`), and direct Firestore edit/delete.
+## Fixes Included in v64
+1. **Login Fixed:** Removed the corrupted `}st(...)` syntax error and duplicate `queueDeleteDoc` block in `index.html` that broke the `<script>` tag and stopped `submitGateLogin()` from running.
+2. **Missing Helpers Restored:** Added `formatEthiopianDate()`, `collectKnownParties()`, and `downloadCsv()`.
+3. **Online-Only Direct Firestore Writes/Deletes with Fast Retry:** `queueUpsert` and `queueDeleteDoc` now retry up to 3 times directly against Firestore when online, and immediately show a clear error banner/toast if offline or if a write/delete fails.
+4. **Full English Mode & Grain Suggestions:** Preserved `localizeGrainName()` for English data display, `<datalist id="grain-suggestions-list">` for new grain suggestions, and searchable existing name picker in the Old Credit modal.
