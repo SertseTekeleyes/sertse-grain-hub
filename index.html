@@ -71,10 +71,10 @@
     .cycle-tab-btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 5px 11px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
     .cycle-tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     .split-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 7px; margin: 2px 2px 0 0; border-radius: 8px; background: var(--surface-alt); border: 1px solid var(--line); font-size: 0.76rem; }
-    .table-wrap { width: 100%; overflow-x: auto; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-    th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
-    th { background: var(--surface-alt); font-weight: 700; font-size: 0.78rem; color: var(--muted); }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; white-space: nowrap; }
+    th { background: var(--surface-alt); font-weight: 700; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
     tr.settled-row { background: #f3faf5; opacity: 0.94; }
     .inv-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 13px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
     .inv-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.82rem; }
@@ -664,7 +664,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function logoutOwner(){isOwnerLoggedIn=false;currentAccountRole='guest';currentAccountEmail='';currentAssistantId=null;if(window.FirebaseAuthBridge&&typeof window.FirebaseAuthBridge.signOut==='function'){try{Promise.resolve(window.FirebaseAuthBridge.signOut()).catch(()=>{});}catch{}}updateRoleUI();renderAll();showLoginGate();toast('ከአካውንት ወጥተዋል');}
     function showLoginGate(prefillRole){const g=document.getElementById('login-gate');if(prefillRole)document.getElementById('gate-role').value=prefillRole;document.getElementById('gate-pin').value='';const err=document.getElementById('gate-login-error');err.textContent='';err.classList.remove('show');g.classList.remove('hidden');}
     function hideLoginGate(){const g=document.getElementById('login-gate');if(g)g.classList.add('hidden');} window.hideLoginGate=hideLoginGate;
-    async function submitGateLogin(e){e.preventDefault();const role=document.getElementById('gate-role')?.value||'owner';const email=(document.getElementById('gate-email')?.value||'').trim();const pin=(document.getElementById('gate-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){const err=document.getElementById('gate-login-error');err.textContent=res?.error||'የተሳሳተ አካውንት ወይም PIN ነው';err.classList.add('show');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';hideLoginGate();updateRoleUI();renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
+    async function submitGateLogin(e){e.preventDefault();const role=document.getElementById('gate-role')?.value||'owner';const email=(document.getElementById('gate-email')?.value||'').trim();const pin=(document.getElementById('gate-pin')?.value||'').trim();const res=await AuthAdapter.signIn(role,email,pin);if(!res||!res.ok){const err=document.getElementById('gate-login-error');err.textContent=res?.error||'የተሳሳተ አካውንት ወይም PIN ነው';err.classList.add('show');return;}currentAccountRole=res.role;currentAccountEmail=res.email||email;currentAssistantId=res.assistantId||null;isOwnerLoggedIn=currentAccountRole==='owner';hideLoginGate();updateRoleUI();if(window.FirebaseSyncBridge&&typeof window.FirebaseSyncBridge.pullSnapshot==='function'){window.FirebaseSyncBridge.pullSnapshot().then(p=>{if(p&&p.ok&&p.hasAnyDoc&&typeof window.applyFirebaseSnapshot==='function')window.applyFirebaseSnapshot(p.data);}).catch(()=>{});}renderAll();toast(isOwnerLoggedIn?'በኦነር አካውንት ገብተዋል':'በአሲስታንት አካውንት ገብተዋል');}
     function openChangeOwnerPinModal(){if(!isOwnerLoggedIn){switchView('settings');toast('መጀመሪያ በኦነር አካውንት ይግቡ');return;}openModal('🔑 የPIN ቅንብር',`<div class="form-grid"><div class="field"><label>አዲስ የኦነር PIN</label><input type="password" id="new-owner-pin" maxlength="12" value="${esc(state.ownerPin||'1234')}" /></div><div class="field"><label>አዲስ የአሲስታንት PIN</label><input type="password" id="new-assistant-pin" maxlength="12" value="${esc(state.assistantPin||'0000')}" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveNewOwnerPin()">አስቀምጥ</button>`);}
     function saveNewOwnerPin(){const o=document.getElementById('new-owner-pin')?.value.trim();const a=document.getElementById('new-assistant-pin')?.value.trim();if(o.length<4||a.length<4){toast('PIN ቢያንስ 4 ቁምፊ መሆን አለበት');return;}state.ownerPin=o;state.assistantPin=a;(async()=>{state.ownerPinHash=await hashSecret(o);state.assistantPinHash=await hashSecret(a);saveState();})();queueMetaSync('pin_change');closeModal();toast('PIN ተቀይሯል');}
     function renderOwnerActions(editCall,deleteCall){const canEdit=canAssistantEdit();const canDel=isOwnerLoggedIn||(currentAccountRole==='assistant'&&hasAssistantPerm('delete'));if(!canEdit&&!canDel)return `<button type="button" class="btn btn-sm" onclick="switchView('settings');toast('በፐርሚሽን ኤዲት ፍቃድ አልተሰጠም');">🔒 ፍቃድ የለም</button>`;return `${canEdit?`<button type="button" class="btn btn-sm btn-soft" onclick="${editCall}">✏️</button>`:''} ${canDel?`<button type="button" class="btn btn-sm btn-danger" onclick="${deleteCall}">🗑️</button>`:''}`.trim();}
@@ -879,9 +879,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.36-date-rows'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.25.37-horizontal-tables'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.36-date-rows');
+      url.searchParams.set('v', '2026.12.25.37-horizontal-tables');
       window.location.replace(url.toString());
     }
 
@@ -2789,6 +2789,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.36-date-rows"></script>
+<script type="module" src="./firebase.js?v=2026.12.25.37-horizontal-tables"></script>
 </body>
 </html>
