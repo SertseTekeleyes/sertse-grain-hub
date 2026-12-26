@@ -9,17 +9,11 @@ service cloud.firestore {
     }
     match /hub_meta/{docId} { allow read, write: if isOwner(); }
     match /assistants/{docId} { allow read, write: if isOwner(); }
-    match /logs/{docId} {
-      allow read, delete: if isOwner();
-      allow create: if isSignedIn();
-      allow update: if isOwner();
-    }
+    match /logs/{docId} { allow read, delete: if isOwner(); allow create, update: if isSignedIn(); }
     match /{collectionName}/{docId} {
-      allow read: if isSignedIn()
+      allow read, create, update, delete: if isOwner()
         && collectionName in ["grains","purchases","sales","baltinaBatches","returns","customerCredits","supplierCredits","oldCredits","brokers","sync_ops"];
-      allow create, update: if isSignedIn()
-        && collectionName in ["grains","purchases","sales","baltinaBatches","returns","customerCredits","supplierCredits","oldCredits","brokers","sync_ops"];
-      allow delete: if isOwner()
+      allow read, create, update: if isSignedIn()
         && collectionName in ["grains","purchases","sales","baltinaBatches","returns","customerCredits","supplierCredits","oldCredits","brokers","sync_ops"];
     }
     match /{document=**} { allow read, write: if false; }

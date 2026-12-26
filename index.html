@@ -1248,9 +1248,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.26.72-hardened-clean'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.26.71-clean-csv-strict-party-en'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.26.72-hardened-clean');
+      url.searchParams.set('v', '2026.12.26.71-clean-csv-strict-party-en');
       window.location.replace(url.toString());
     }
 
@@ -3222,6 +3222,7 @@ function printSmartReport(){
         th.textContent=(isEn&&thMap[raw])?thMap[raw]:raw;
       });
     }
+    function importJsonBackup(event){const file=event.target?.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{state={...defaultState(),...JSON.parse(String(reader.result||"{}"))};saveState();renderAll();toast("ባክአፕ ተመልሷል");}catch{toast("ትክክለኛ JSON ፋይል አይደለም");}};reader.readAsText(file);event.target.value="";}
     function exportSalesCSV(){downloadCsv('sertse_sales.csv',[['ID','Date','Customer','Grain','Qty(kg)','Total','Paid','PL'],...state.sales.map(s=>[s.id,formatEthiopianDate(s.date),s.customer,s.grainName,s.qtyKg,s.total,s.paid,s.realizedPL])]);}
     function exportPurchasesCSV(){downloadCsv('sertse_purchases.csv',[['ID','Date','Supplier','Origin','Grain','Qty(kg)','Total','Paid'],...state.purchases.map(p=>[p.id,formatEthiopianDate(p.date),p.supplier,p.origin||'',p.grainName,p.qtyKg,p.total,p.paid])]);}
     function openModal(title,body,foot){document.getElementById('modal-title').textContent=title;document.getElementById('modal-body').innerHTML=body;document.getElementById('modal-foot').innerHTML=foot;document.getElementById('modal-backdrop').classList.add('open');}
@@ -3501,6 +3502,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.26.72-hardened-clean"></script>
+<script type="module" src="./firebase.js?v=2026.12.26.71-clean-csv-strict-party-en"></script>
 </body>
 </html>
