@@ -1,4 +1,4 @@
-// App version: 2026.12.26.70-csv-en-pwd-eye
+// App version: 2026.12.26.72-hardened-clean
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
