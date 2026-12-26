@@ -504,27 +504,41 @@
       </div>
       
       <div class="card section-gap" id="unified-password-manager-card">
-        <div class="card-title">🔑 የፓስወርድ መቀየሪያ እና ፎርጎት ፓስወርድ (Owner & Assistants)</div>
-        <div class="card-sub">የ<b>ኦነር</b> ወይም የ<b>አሲስታንት</b> አካውንት ኢሜይል፣ የድሮ ፓስወርድ እና አዲስ ፓስወርድ አስገብተው ይቀይሩ፤ ፓስወርዱ ከጠፋ <b>ፎርጎት ፓስወርድ</b> በመጫን ወደ ኢሜይል የተላከ ቁጥር አስገብተው እንደ አዲስ ያስቀምጡ።</div>
+        <div class="card-title" data-i18n="pwdTitle">🔑 የፓስወርድ መቀየሪያ እና ፎርጎት ፓስወርድ (Owner & Assistants)</div>
+        <div class="card-sub" data-i18n="pwdSub">የ<b>ኦነር</b> ወይም የ<b>አሲስታንት</b> አካውንት ኢሜይል፣ የድሮ ፓስወርድ፣ አዲስ ፓስወርድ እና ማረጋገጫ (Confirm) አስገብተው ይቀይሩ፤ ፓስወርዱ ከጠፋ <b>ፎርጎት ፓስወርድ</b> ይጠቀሙ።</div>
         <form id="unified-password-form" onsubmit="submitUnifiedPasswordChange(event)" style="margin-top:12px;">
           <div class="form-grid">
             <div class="field">
-              <label>አካውንት ይምረጡ</label>
+              <label data-i18n="pwdSelectAccount">አካውንት ይምረጡ</label>
               <select id="pwd-target-select" onchange="onPwdTargetChange()">
                 <option value="owner">ኦነር (Owner — sertsetekeleyes@gmail.com)</option>
               </select>
             </div>
             <div class="field">
-              <label>ኢሜይል</label>
+              <label data-i18n="pwdEmail">ኢሜይል</label>
               <input type="email" id="pwd-email" required placeholder="name@example.com" />
             </div>
             <div class="field">
-              <label>የድሮ / የአሁኑ ፓስወርድ (ወይም የRESET ቁጥር)</label>
-              <input type="password" id="pwd-old" placeholder="••••••••" />
+              <label data-i18n="pwdOld">የድሮ / የአሁኑ ፓስወርድ</label>
+              <div style="position:relative;display:flex;align-items:center;">
+                <input type="password" id="pwd-old" placeholder="••••••••" style="padding-right:38px;" />
+                <button type="button" class="btn btn-sm pwd-eye-btn" data-target="pwd-old" title="Hold to reveal" style="position:absolute;right:4px;padding:3px 7px;border:0;background:transparent;">👁️</button>
+              </div>
             </div>
             <div class="field">
-              <label>አዲስ ፓስወርድ (ቢያንስ 6 ፊደል)</label>
-              <input type="password" id="pwd-new" minlength="6" required placeholder="••••••••" />
+              <label data-i18n="pwdNew">አዲስ ፓስወርድ (ቢያንስ 6 ፊደል)</label>
+              <div style="position:relative;display:flex;align-items:center;">
+                <input type="password" id="pwd-new" minlength="6" required placeholder="••••••••" oninput="checkPwdConfirmMatch()" style="padding-right:38px;" />
+                <button type="button" class="btn btn-sm pwd-eye-btn" data-target="pwd-new" title="Hold to reveal" style="position:absolute;right:4px;padding:3px 7px;border:0;background:transparent;">👁️</button>
+              </div>
+            </div>
+            <div class="field">
+              <label data-i18n="pwdConfirm">አዲስ ፓስወርድ ያረጋግጡ (Confirm)</label>
+              <div style="position:relative;display:flex;align-items:center;">
+                <input type="password" id="pwd-confirm" minlength="6" required placeholder="••••••••" oninput="checkPwdConfirmMatch()" style="padding-right:38px;" />
+                <button type="button" class="btn btn-sm pwd-eye-btn" data-target="pwd-confirm" title="Hold to reveal" style="position:absolute;right:4px;padding:3px 7px;border:0;background:transparent;">👁️</button>
+              </div>
+              <div id="pwd-match-msg" class="card-sub" style="font-size:0.76rem;font-weight:700;"></div>
             </div>
           </div>
           <div id="pwd-reset-code-box" class="preview-box" style="display:none;border-color:var(--accent);background:var(--accent-soft);">
@@ -1234,9 +1248,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       caches.keys().then(keys => keys.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
     }
     function repairLocalCacheAndReload(){
-      try { localStorage.setItem('sertse_app_version', '2026.12.25.69-ledger-guard-device-audit'); } catch {}
+      try { localStorage.setItem('sertse_app_version', '2026.12.26.70-csv-en-pwd-eye'); } catch {}
       const url = new URL(window.location.href);
-      url.searchParams.set('v', '2026.12.25.69-ledger-guard-device-audit');
+      url.searchParams.set('v', '2026.12.26.70-csv-en-pwd-eye');
       window.location.replace(url.toString());
     }
 
@@ -3189,6 +3203,38 @@ function printSmartReport(){
       setText('#old-credits-card .card-sub','ከሶፍትዌሩ በፊት የነበሩ የድሮ ዱቤዎች ለብቻቸው እዚህ ይቀመጣሉ፤ ክምችትን፣ ሽያጭን እና ግዢን አይነኩም።','Legacy credits prior to this app are stored separately and do not affect stock or sales.');
       setText('#view-logs .card-title','የእንቅስቃሴ መዝገብ','Activity Logs');
       setText('#view-settings .card-title','🔐 የአካውንት ሎጊን እና ሚና መቀየሪያ (Owner / Assistant)','🔐 Account Login & Role Switcher (Owner / Assistant)');
+      setText('[data-i18n="pwdTitle"]','🔑 የፓስወርድ መቀየሪያ እና ፎርጎት ፓስወርድ (Owner & Assistants)','🔑 Password Change & Forgot Password (Owner & Assistants)');
+      setText('[data-i18n="pwdSelectAccount"]','አካውንት ይምረጡ','Select Account');
+      setText('[data-i18n="pwdEmail"]','ኢሜይል','Email');
+      setText('[data-i18n="pwdOld"]','የድሮ / የአሁኑ ፓስወርድ','Current / Old Password');
+      setText('[data-i18n="pwdNew"]','አዲስ ፓስወርድ (ቢያንስ 6 ፊደል)','New Password (min 6 chars)');
+      setText('[data-i18n="pwdConfirm"]','አዲስ ፓስወርድ ያረጋግጡ (Confirm)','Confirm New Password');
+      document.querySelectorAll('button, label.btn').forEach(el => {
+        if (el.closest('.topbar-actions, .desktop-nav, .bottom-nav')) return;
+        if (!el.dataset.amHtml) el.dataset.amHtml = el.innerHTML;
+        const t = el.textContent.trim();
+        const map = {
+          '➕ የድሮ ዱቤ': '➕ Old Credit',
+          '📥 CSV አስገባ': '📥 Import CSV',
+          '📊 ሙሉ Excel (CSV) ባክአፕ': '📊 Full Excel (CSV) Backup',
+          '📥 JSON ባክአፕ አውርድ': '📥 Download JSON Backup',
+          '📤 ሙሉ ባክአፕ አስገባ (JSON / Excel CSV)': '📤 Import Backup (JSON / Excel CSV)',
+          '📊 ሽያጭ CSV': '📊 Sales CSV',
+          '📊 ግዢ CSV': '📊 Purchases CSV',
+          '💾 ፓስወርድ ቀይር': '💾 Change Password',
+          '✉️ ፎርጎት ፓስወርድ (Forgot Password)': '✉️ Forgot Password',
+          '➕ አዲስ እህል በክምችት ጨምር': '➕ Add Grain to Stock',
+          '📥 ፊልተር CSV': '📥 Filter CSV',
+          '↩️ ተመላሽ አስቀምጥ': '↩️ Save Return',
+          '🍲 ባች አስቀምጥ': '🍲 Save Batch'
+        };
+        if (isEn && map[t]) {
+          const icon = t.split(' ')[0];
+          el.textContent = map[t];
+        } else if (!isEn && el.dataset.amHtml) {
+          el.innerHTML = el.dataset.amHtml;
+        }
+      });
       const thMap={
         'ቀን':'Date','ደንበኛ':'Customer','አቅራቢ':'Supplier','እህል':'Grain','ቦታ':'Origin',
         'መጠን':'Qty','ብዛት':'Qty','ጠቅላላ':'Total','ትርፍ/ኪሳራ':'P/L','ድርጊት':'Action',
@@ -3368,13 +3414,51 @@ function printSmartReport(){
     if (pill) pill.textContent = 'ተቀይሯል ✅';
     toast('ፓስወርዱ በተሳካ ሁኔታ ተቀይሯል');
   }
+  window.checkPwdConfirmMatch = function () {
+    const n = (document.getElementById('pwd-new')?.value || '');
+    const c = (document.getElementById('pwd-confirm')?.value || '');
+    const el = document.getElementById('pwd-match-msg');
+    if (!el) return;
+    if (!c) { el.textContent = ''; el.style.color = ''; return; }
+    if (n === c) {
+      el.textContent = currentLang === 'en' ? '✅ Passwords match' : '✅ ፓስወርዶቹ ይመሳሰላሉ';
+      el.style.color = 'var(--ok)';
+    } else {
+      el.textContent = currentLang === 'en' ? '❌ Passwords do not match' : '❌ ፓስወርዶቹ አይመሳሰሉም';
+      el.style.color = 'var(--danger)';
+    }
+  };
+  function bindPwdEyeButtons() {
+    document.querySelectorAll('.pwd-eye-btn').forEach(btn => {
+      if (btn.dataset.eyeBound === '1') return;
+      btn.dataset.eyeBound = '1';
+      const inp = document.getElementById(btn.dataset.target || '');
+      if (!inp) return;
+      const show = (ev) => { ev.preventDefault(); inp.type = 'text'; };
+      const hide = () => { inp.type = 'password'; };
+      btn.addEventListener('mousedown', show);
+      btn.addEventListener('touchstart', show, { passive: false });
+      btn.addEventListener('mouseup', hide);
+      btn.addEventListener('mouseleave', hide);
+      btn.addEventListener('touchend', hide);
+      btn.addEventListener('touchcancel', hide);
+      btn.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; });
+    });
+  }
+  document.addEventListener('DOMContentLoaded', bindPwdEyeButtons);
   window.submitUnifiedPasswordChange = function (e) {
     e.preventDefault();
     const selVal = document.getElementById('pwd-target-select')?.value || 'owner';
     const email = (document.getElementById('pwd-email')?.value || '').trim().toLowerCase();
     const oldPass = (document.getElementById('pwd-old')?.value || '').trim();
     const newPass = (document.getElementById('pwd-new')?.value || '').trim();
-    if (!email || newPass.length < 6) { toast('ኢሜይል እና ቢያንስ 6 ፊደል አዲስ ፓስወርድ ያስገቡ'); return; }
+    const confirmPass = (document.getElementById('pwd-confirm')?.value || '').trim();
+    if (!email || newPass.length < 6) { toast(currentLang==='en'?'Enter email and new password (min 6 chars)':'ኢሜይል እና ቢያንስ 6 ፊደል አዲስ ፓስወርድ ያስገቡ'); return; }
+    if (newPass !== confirmPass) {
+      checkPwdConfirmMatch();
+      toast(currentLang==='en'?'New password and confirm password do not match':'አዲሱ ፓስወርድ እና ማረጋገጫው አይመሳሰሉም');
+      return;
+    }
     if (selVal === 'owner' || email === 'sertsetekeleyes@gmail.com') {
       const curPin = String(state.ownerPin || '1234');
       if (oldPass && oldPass !== curPin) { toast('የድሮው የኦነር ፓስወርድ ትክክል አይደለም'); return; }
@@ -3388,6 +3472,8 @@ function printSmartReport(){
     }
     document.getElementById('pwd-old').value = '';
     document.getElementById('pwd-new').value = '';
+    document.getElementById('pwd-confirm').value = '';
+    checkPwdConfirmMatch();
   };
 })();
 
@@ -3442,6 +3528,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.25.69-ledger-guard-device-audit"></script>
+<script type="module" src="./firebase.js?v=2026.12.26.70-csv-en-pwd-eye"></script>
 </body>
 </html>
