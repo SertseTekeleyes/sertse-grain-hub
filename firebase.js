@@ -1,14 +1,19 @@
-// App version: 2026.12.27.81-fast-xlsx-import
+// App version: 2026.12.27.82-full-clean
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
+  setPersistence,
+  browserSessionPersistence,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  updatePassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore,
@@ -35,7 +40,11 @@ const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+// Enforce tab-scoped session persistence: stays logged in on refresh, requires login on fresh visit or after logout
+const _persistenceReady = setPersistence(auth, browserSessionPersistence).catch(() => {});
+
 const OWNER_EMAIL = "sertsetekeleyes@gmail.com";
+const SESSION_FLAG_KEY = "sertse_session_active";
 const HUB_COLLECTIONS = [
   "grains",
   "purchases",
@@ -77,8 +86,10 @@ window.FirebaseAuthBridge = {
       return { ok: false, error: "ኢሜይል ያስገቡ" };
     }
     try {
+      await _persistenceReady;
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, secret);
       const isOwner = (cred.user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+      try { sessionStorage.setItem(SESSION_FLAG_KEY, "1"); } catch {}
       return {
         ok: true,
         role: isOwner ? "owner" : "assistant",
@@ -90,6 +101,11 @@ window.FirebaseAuthBridge = {
     }
   },
   async signOut() {
+    try { sessionStorage.removeItem(SESSION_FLAG_KEY); } catch {}
+    if (_remoteUnsub) {
+      _remoteUnsub();
+      _remoteUnsub = null;
+    }
     await signOut(auth);
   },
   isSignedIn() {
@@ -98,6 +114,22 @@ window.FirebaseAuthBridge = {
   async sendPasswordReset(email) {
     await sendPasswordResetEmail(auth, email);
     return { ok: true };
+  },
+  async changePassword(oldPassword, newPassword) {
+    const user = auth.currentUser;
+    if (!user || !user.email) {
+      return { ok: false, error: "not_signed_in" };
+    }
+    try {
+      if (oldPassword) {
+        const cred = EmailAuthProvider.credential(user.email, oldPassword);
+        await reauthenticateWithCredential(user, cred);
+      }
+      await updatePassword(user, newPassword);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err?.code || err?.message || "password_update_failed" };
+    }
   }
 };
 
@@ -278,8 +310,10 @@ window.FirebaseSyncBridge = {
     if (!auth.currentUser) {
       return { ok: false, reason: "not_authenticated" };
     }
+    const isOwner = (auth.currentUser.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+    const cols = isOwner ? HUB_COLLECTIONS : HUB_COLLECTIONS.filter(c => c !== "logs" && c !== "assistants");
     const snaps = await Promise.all(
-      HUB_COLLECTIONS.map(col => getDocs(collection(db, col)).then(snap => ({ col, snap })))
+      cols.map(col => getDocs(collection(db, col)).then(snap => ({ col, snap })))
     );
     const result = {};
     let hasAnyDoc = false;
@@ -292,11 +326,13 @@ window.FirebaseSyncBridge = {
 
   subscribeAll(onUpdate) {
     if (!auth.currentUser || typeof onUpdate !== "function") return () => {};
-    const unsubs = HUB_COLLECTIONS.map(col =>
+    const isOwner = (auth.currentUser.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+    const cols = isOwner ? HUB_COLLECTIONS : HUB_COLLECTIONS.filter(c => c !== "logs" && c !== "assistants");
+    const unsubs = cols.map(col =>
       onSnapshot(collection(db, col), (snap) => {
         const rows = snap.docs.map(d => ({ id: d.id, ...stripMeta(d.data()) }));
         onUpdate(col, rows);
-      })
+      }, () => {})
     );
     return () => unsubs.forEach(fn => { try { fn(); } catch {} });
   }
@@ -309,12 +345,23 @@ onAuthStateChanged(auth, async (user) => {
     _remoteUnsub();
     _remoteUnsub = null;
   }
-  if (!user) {
+
+  let hasSessionFlag = false;
+  try { hasSessionFlag = sessionStorage.getItem(SESSION_FLAG_KEY) === "1"; } catch {}
+
+  // Require explicit login on fresh open or after logout; stay logged in on refresh within the same authenticated session
+  if (!user || !hasSessionFlag) {
+    if (user && !hasSessionFlag) {
+      try { await signOut(auth); } catch {}
+    }
+    window.isOwnerLoggedIn = false;
+    window.currentAccountRole = "guest";
+    window.currentAccountEmail = "";
+    if (typeof window.updateRoleUI === "function") window.updateRoleUI();
     if (typeof window.showLoginGate === "function") window.showLoginGate("owner");
     return;
   }
 
-  // Auto-unlock on refresh when Firebase Auth session is already valid
   const isOwner = (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
   window.currentAccountEmail = user.email || "";
   window.currentAccountRole = isOwner ? "owner" : "assistant";
@@ -322,7 +369,7 @@ onAuthStateChanged(auth, async (user) => {
   if (typeof window.hideLoginGate === "function") window.hideLoginGate();
   if (typeof window.updateRoleUI === "function") window.updateRoleUI();
 
-  // Parallel live subscription — avoids redundant pullSnapshot + 11 sequential fetches
+  // Single fast parallel real-time subscription (no redundant pullSnapshot)
   _remoteUnsub = window.FirebaseSyncBridge.subscribeAll((col, rows) => {
     if (typeof window.applyFirebaseCollection === "function") {
       window.applyFirebaseCollection(col, rows);

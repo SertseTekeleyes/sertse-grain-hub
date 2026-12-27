@@ -1,12 +1,19 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.27.81-fast-xlsx-import`
+Version: `2026.12.27.82-full-clean`
 Project ID: `sertse-grain-hub`
 
-## Updates in v81
-- **Major Speed & Responsiveness Optimization:**
-  - Parallelized Firestore `pullSnapshot()` using `Promise.all()` instead of 11 sequential awaits.
-  - Auto-unlocks the login gate on page refresh when the Firebase Auth session is already active, loading directly from Firestore without redundant double-fetching.
-  - Debounced real-time snapshot updates (`scheduleRenderAll`) and switched `renderAll()` to lazy-render only the currently active view instead of re-rendering all 10 hidden tabs on every database event.
-- **Full Excel (`.xlsx`) Backup Import:**
-  - Updated `importUnifiedBackup()` and the file picker to natively import `.xlsx` / `.xls` multi-sheet backups (including merged cells in the Old Credits sheet and Ethiopian date parsing), in addition to `.json` and `.csv`.
+## Updates in v82
+- **Session & Refresh Behavior Fixed:**
+  - Uses Firebase `browserSessionPersistence` + tab session guard: requires password on fresh open or after logout, and stays logged in on page refresh once authenticated.
+- **Database Read Speed Boosted:**
+  - Eliminated duplicate `pullSnapshot()` + `subscribeAll()` double-reads on login.
+  - Non-owner accounts skip subscribing to restricted `logs`/`assistants` collections.
+  - Debounced snapshot rendering to 25ms and lazy-rendered only the active view.
+- **4-Digit PIN System Completely Removed:**
+  - Removed all PIN state, buttons, modals, and client-side reset code fallbacks; password updates use real Firebase Auth.
+- **Broker Profit/Loss Chart Fixed:**
+  - Fixed date range filtering across active lots and archived cycles (`7d`, `30d`, `1y`, `all`, `custom`).
+  - Added Y-axis gridlines, zero baseline, value labels directly on bars, and date-range indicator badge.
+- **Code & CSS Cleanup:**
+  - Deduplicated CSS rules (`.table-wrap`, `.btn`, `.btn:active`) and removed unused functions.

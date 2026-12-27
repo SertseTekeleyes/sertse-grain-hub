@@ -1,6 +1,11 @@
-# Security Audit — 2026.12.27.80-charts-clean-security
-- Firebase Auth required for all Firestore reads, writes, and deletes.
-- Owner account: `sertsetekeleyes@gmail.com` (full CRUD + logs/assistants/settings).
-- Hardcoded default PINs (`1234` / `0000`) removed from client state initialization.
-- Unused legacy scripts/functions (`stampRecord`, `importJsonBackup`, `repairLocalCacheAndReload`, `saveNewInventoryGrain`, `defaultAssistantPerms`, unused CSV helpers) removed.
-- Strict Content-Security-Policy, HSTS, X-Frame-Options: DENY, and nosniff headers configured in `firebase.json`.
+# Security Audit — 2026.12.27.82-full-clean
+- **Firebase Auth Session Persistence (`browserSessionPersistence`) + Session Guard:**
+  - Fresh visits and post-logout refreshes strictly require email + password login.
+  - Refreshing an already authenticated tab keeps the session active without logging out.
+  - Logging out clears `sessionStorage`, signs out of Firebase Auth, and wipes in-memory state.
+- **4-Digit PIN System Completely Removed:**
+  - Removed all `ownerPin` / `assistantPin` fields, `openChangeOwnerPinModal`, `saveNewOwnerPin`, `hashSecret`, and client-side `RESET_CODES`.
+  - Password changes now execute directly via Firebase Auth (`reauthenticateWithCredential` + `updatePassword` / `sendPasswordResetEmail`).
+- **Firestore Rules & Headers:**
+  - Owner account: `sertsetekeleyes@gmail.com` (full CRUD + logs/assistants/settings).
+  - Strict Content-Security-Policy, HSTS, X-Frame-Options: DENY, and nosniff headers configured in `firebase.json`.
