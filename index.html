@@ -277,7 +277,7 @@
           <div class="form-grid">
             <div class="field"><label>ቀን</label><div id="pur-date-picker"></div></div>
             <div class="field"><label>እህል</label><select id="pur-grain" onchange="onPurGrainChange()"><option value="__NEW__">+ አዲስ እህል ጨምር</option></select></div>
-            <div class="field" id="pur-new-name-wrap"><label>አዲስ የእህል ስም</label><input type="text" id="pur-new-name" list="grain-suggestions-list" autocomplete="off" placeholder="ለምሳሌ ነጭ ጤፍ (White Teff)" oninput="updatePurchasePreview()" /></div>
+            <div class="field" id="pur-new-name-wrap"><label>አዲስ የእህል ስም</label><input type="text" id="pur-new-name" list="grain-suggestions-list" autocomplete="off" placeholder="ለምሳሌ ነጭ ጤፍ (White Teff)" oninput="updatePurchasePreview();onNewGrainAmInput();" /><div id="pur-en-suggest-chips" style="display:none;flex-wrap:wrap;gap:6px;margin-top:6px;"></div></div>
             <div class="field"><label>ምድብ</label><select id="pur-category"></select></div>
             <div class="field"><label>ብዛት (ኩ)</label><input type="number" id="pur-qty-q" step="0.01" min="0.01" placeholder="ብዛት (ኩ)" oninput="updatePurchasePreview()" required /></div>
             <div class="field"><label>የመግዣ ዋጋ / ኩ</label><input type="number" id="pur-buy-q" step="0.01" min="0" placeholder="የመግዣ ዋጋ / ኩ" oninput="updatePurchasePreview()" required /></div>
@@ -1259,7 +1259,75 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function onDepositBankSelectChange(sId,wId,iId){const sel=document.getElementById(sId),wrap=document.getElementById(wId),inp=document.getElementById(iId);if(!sel||!wrap)return;const c=sel.value==='__CUSTOM__';wrap.style.display=c?'':'none';if(c&&inp)inp.focus();}
     function resolveBankSelection(sId,iId){const v=document.getElementById(sId)?.value||'';if(v!=='__CUSTOM__')return v;const c=(document.getElementById(iId)?.value||'').trim();if(!c)return '';if(!state.banks.includes(c))state.banks.unshift(c);return c;}
 
-    const GRAIN_NAME_EN = {};
+    const GRAIN_EN_SUGGESTIONS = {
+      'ባቄላ': ['Fava Beans', 'Broad Beans', 'Horse Beans', 'Field Beans'],
+      'ጤፍ': ['Teff', 'White Teff', 'Red Teff', 'Sergegna Teff', 'Black Teff'],
+      'ስንዴ': ['Wheat', 'Durum Wheat', 'Bread Wheat', 'Emmer Wheat'],
+      'በቆሎ': ['Maize', 'Corn', 'White Corn', 'Yellow Corn'],
+      'አተር': ['Peas', 'Field Peas', 'Split Peas', 'Chickling Peas'],
+      'ሽምብራ': ['Chickpeas', 'Garbanzo Beans', 'Kabuli Chickpeas', 'Desi Chickpeas'],
+      'ምስር': ['Lentils', 'Red Lentils', 'Green Lentils', 'Brown Lentils'],
+      'ገብስ': ['Barley', 'Malting Barley', 'Hulless Barley'],
+      'ማሽላ': ['Sorghum', 'Milo', 'Red Sorghum', 'White Sorghum'],
+      'ኑግ': ['Niger Seed', 'Noug', 'Black Seed'],
+      'ሰሊጥ': ['Sesame', 'Humera Sesame', 'Whitish Sesame', 'Mixed Sesame'],
+      'ሽሮ': ['Shiro', 'Pea Shiro', 'Chickpea Shiro', 'Spiced Shiro'],
+      'ባልትና': ['Baltina', 'Milled Flour', 'Roasted Grain Mix']
+    };
+    function findGrainEnSuggestions(amText){
+      const q = String(amText || '').trim();
+      if(!q) return [];
+      const out = [];
+      for(const [k, vals] of Object.entries(GRAIN_EN_SUGGESTIONS)){
+        if(k === q || k.includes(q) || q.includes(k)){
+          vals.forEach(v => { if(!out.includes(v)) out.push(v); });
+        }
+      }
+      return out;
+    }
+    function onCategoryAmInput(){
+      const amVal = (document.getElementById('cat-am')?.value || '').trim();
+      const box = document.getElementById('cat-en-suggestions');
+      const enInp = document.getElementById('cat-en');
+      if(!box) return;
+      const list = findGrainEnSuggestions(amVal);
+      if(!list.length){
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = list.map(v => `<button type="button" class="btn btn-sm btn-soft" onclick="applyCatEnSuggestion('${esc(v)}')">${esc(v)}</button>`).join('');
+      if(enInp && !enInp.dataset.userEdited){
+        enInp.value = list[0];
+      }
+    }
+    function applyCatEnSuggestion(val){
+      const enInp = document.getElementById('cat-en');
+      if(enInp){
+        enInp.value = val;
+        enInp.dataset.userEdited = '1';
+      }
+    }
+    function onNewGrainAmInput(){
+      const amVal = (document.getElementById('pur-new-name')?.value || '').trim();
+      const box = document.getElementById('pur-en-suggest-chips');
+      if(!box) return;
+      const list = findGrainEnSuggestions(amVal);
+      if(!list.length){
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = 'flex';
+      box.innerHTML = list.map(v => `<button type="button" class="btn btn-sm btn-soft" onclick="applyPurEnSuggestion('${esc(v)}')">${esc(v)}</button>`).join('');
+    }
+    function applyPurEnSuggestion(val){
+      const inp = document.getElementById('pur-new-name');
+      if(!inp) return;
+      const cur = inp.value.trim();
+      if(!cur || cur.includes('(')) inp.value = val;
+      else inp.value = `${cur} (${val})`;
+      updatePurchasePreview();
+    }
     function localizeGrainName(name){
       return String(name || '').trim();
     }
@@ -2450,7 +2518,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       toast('ግዢ ተመዝግቧል');
     }
 
-    function openCategoryModal(){openModal('ምድብ ጨምር',`<div class="form-grid"><div class="field"><label>አማርኛ</label><input id="cat-am" /></div><div class="field"><label>English</label><input id="cat-en" /></div></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveCategory()">አስቀምጥ</button>`);}
+    function openCategoryModal(){openModal('ምድብ ጨምር',`<div class="form-grid"><div class="field"><label>አማርኛ</label><input id="cat-am" placeholder="ለምሳሌ ባቄላ፣ ጤፍ..." oninput="onCategoryAmInput()" /></div><div class="field"><label>English</label><input id="cat-en" placeholder="English suggestion" oninput="this.dataset.userEdited='1'" /></div></div><div id="cat-en-suggestions" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveCategory()">አስቀምጥ</button>`);}
     function saveCategory(){const nameAm=(document.getElementById('cat-am')?.value||'').trim();if(!nameAm)return;state.categories.push({id:'cat-'+Date.now().toString().slice(-4),nameAm,nameEn:(document.getElementById('cat-en')?.value||'').trim()||nameAm});saveState();renderFormSelects();closeModal();}
 
     function renderDashboard(){const salesSum=state.sales.reduce((s,x)=>s+Number(x.total||0),0),purSum=state.purchases.reduce((s,x)=>s+Number(x.total||0),0),plSum=state.sales.reduce((s,x)=>s+Number(x.realizedPL||0),0),brokerPlSum=(state.brokers||[]).reduce((s,br)=>s+getBrokerAccountedPL(br).totalPL,0),custRem=state.customerCredits.reduce((s,a)=>s+creditAccountRemaining(a),0),suppRem=state.supplierCredits.reduce((s,a)=>s+creditAccountRemaining(a),0);document.getElementById('kpi-sales').textContent=fmtETB(salesSum);document.getElementById('kpi-purchases').textContent=fmtETB(purSum);document.getElementById('kpi-sales-count').textContent=`${state.sales.length} ሽያጮች`;const plEl=document.getElementById('kpi-pl');plEl.textContent=fmtETB(plSum);plEl.style.color=plSum>=0?'var(--ok)':'var(--danger)';const bplEl=document.getElementById('kpi-broker-pl');if(bplEl){bplEl.textContent=`${brokerPlSum>=0?'+':''}${fmtETB(brokerPlSum)}`;bplEl.style.color=brokerPlSum>=0?'var(--ok)':'var(--danger)';}document.getElementById('kpi-cust-credit').textContent=fmtETB(custRem);document.getElementById('kpi-cust-credit-sub').textContent=`${state.customerCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ንቁ`;document.getElementById('kpi-supp-credit').textContent=fmtETB(suppRem);document.getElementById('kpi-supp-credit-sub').textContent=`${state.supplierCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ንቁ`;document.getElementById('alerts-summary').innerHTML=`✅ ${state.grains.length} እህሎች · ${(state.baltinaBatches||[]).length} የባልትና ባቾች · ${(state.returns||[]).length} ተመላሽ · ${state.brokers.filter(b=>!b.isInactive).length} አክቲቭ ደላላዎች`;renderDashboardChart();renderBrokerProfitChart();renderExposureCanvas(custRem,suppRem);document.getElementById('exposure-donut').innerHTML=`<div class="preview-box" style="margin-top:0;"><div class="preview-row"><span>ጠቅላላ ዱቤ</span><b>${fmtETB(custRem+suppRem)}</b></div></div>`;document.getElementById('dash-recent-sales').innerHTML=(state.sales||[]).slice(0,6).map(s=>`<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(localizeGrainName(s.grainName))}</td><td>${fmtQ(s.qtyKg)}</td><td><b>${fmtETB(s.total)}</b></td><td style="color:${Number(s.realizedPL||0)>=0?'var(--ok)':'var(--danger)'};font-weight:700;">${fmtETB(s.realizedPL)}</td></tr>`).join('')||'<tr><td colspan="6">--</td></tr>';}

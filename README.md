@@ -1,9 +1,8 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.27.74-full-i18n-no-auto-suggest`
+Version: `2026.12.27.75-am-to-en-grain-suggest`
 Project ID: `sertse-grain-hub`
 
-## Updates in v74
-- Removed English grain auto-suggestion dictionary (`GRAIN_NAME_EN` auto-suggestions) so user-entered names are never auto-replaced or suggested in English.
-- Expanded `applyTranslations()` to switch cards, subtitles, labels, table headers, buttons, and placeholders cleanly between Amharic and English.
-- Preserved clean CSV backup/restore, strict prefix party auto-fill, password confirm + eye reveal, and hardened Firestore rules.
+## Updates in v75
+- Added Amharic-to-English multi-option suggestion chips (`GRAIN_EN_SUGGESTIONS`) inside **Add Category** (`openCategoryModal`) and **New Grain Name** (`#pur-new-name`) in Purchases, e.g., `ባቄላ` → `Fava Beans`, `Broad Beans`, `Horse Beans`, `Field Beans`; `ጤፍ` → `Teff`, `White Teff`, `Red Teff`, `Sergegna Teff`, `Black Teff`.
+- Clicking any suggested chip fills the English field/name without overwriting manual edits.
