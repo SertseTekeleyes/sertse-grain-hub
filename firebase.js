@@ -1,4 +1,4 @@
-// App version: 2026.12.27.80-charts-clean-security
+// App version: 2026.12.27.81-fast-xlsx-import
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -278,10 +278,12 @@ window.FirebaseSyncBridge = {
     if (!auth.currentUser) {
       return { ok: false, reason: "not_authenticated" };
     }
+    const snaps = await Promise.all(
+      HUB_COLLECTIONS.map(col => getDocs(collection(db, col)).then(snap => ({ col, snap })))
+    );
     const result = {};
     let hasAnyDoc = false;
-    for (const col of HUB_COLLECTIONS) {
-      const snap = await getDocs(collection(db, col));
+    for (const { col, snap } of snaps) {
       if (!snap.empty) hasAnyDoc = true;
       result[col] = snap.docs.map(d => ({ id: d.id, ...stripMeta(d.data()) }));
     }
@@ -307,37 +309,29 @@ onAuthStateChanged(auth, async (user) => {
     _remoteUnsub();
     _remoteUnsub = null;
   }
-  if (!user) return;
-
-  // Keep login gate visible on refresh; only unlock after explicit login submit
-  const gateOpen = !document.getElementById("login-gate")?.classList.contains("hidden");
-  if (!gateOpen) {
-    const isOwner = (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
-    window.currentAccountEmail = user.email || "";
-    window.currentAccountRole = isOwner ? "owner" : "assistant";
-    window.isOwnerLoggedIn = isOwner;
-    if (typeof window.updateRoleUI === "function") window.updateRoleUI();
+  if (!user) {
+    if (typeof window.showLoginGate === "function") window.showLoginGate("owner");
+    return;
   }
 
-  if (typeof window.applyFirebaseSnapshot === "function") {
-    try {
-      const pulled = await window.FirebaseSyncBridge.pullSnapshot();
-      if (pulled?.ok && pulled.hasAnyDoc) {
-        window.applyFirebaseSnapshot(pulled.data);
-      }
-      if (typeof window.renderAll === "function") window.renderAll();
-    } catch {}
-  }
+  // Auto-unlock on refresh when Firebase Auth session is already valid
+  const isOwner = (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+  window.currentAccountEmail = user.email || "";
+  window.currentAccountRole = isOwner ? "owner" : "assistant";
+  window.isOwnerLoggedIn = isOwner;
+  if (typeof window.hideLoginGate === "function") window.hideLoginGate();
+  if (typeof window.updateRoleUI === "function") window.updateRoleUI();
 
-  if (navigator.onLine && typeof window.syncWithBackend === "function") {
-    window.syncWithBackend();
-  }
-
+  // Parallel live subscription — avoids redundant pullSnapshot + 11 sequential fetches
   _remoteUnsub = window.FirebaseSyncBridge.subscribeAll((col, rows) => {
     if (typeof window.applyFirebaseCollection === "function") {
       window.applyFirebaseCollection(col, rows);
     }
   });
+
+  if (navigator.onLine && typeof window.syncWithBackend === "function") {
+    window.syncWithBackend();
+  }
 });
 
 window.FirebaseHubMeta = {
