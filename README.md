@@ -1,10 +1,9 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.26.71-clean-csv-strict-party-en`
+Version: `2026.12.26.70-csv-en-pwd-eye`
 Project ID: `sertse-grain-hub`
 
-## Fixes Included in v71
-1. **Clean Human-Readable CSV Backup & Restore:** Exports `GRAINS`, `SALES`, `PURCHASES`, `CREDITS`, `OLD_CREDITS`, `BROKER_LOTS`, `BROKER_DEPOSITS`, `BALTINA`, and `RETURNS` with UTF-8 BOM and zero raw JSON blobs; `importUnifiedBackup()` reconstructs multi-day same-name credits and broker records cleanly.
-2. **Strict Prefix Party Auto-Fill:** `onOldCreditPartyInput()` clears stale phone numbers when typing a non-matching name (e.g. `A` -> `AZ`).
-3. **Full English / Amharic Card & Form Labels:** Translates Baltina, Purchases, Credits, Brokers, and table headers cleanly.
-4. **Clean, Hardened Bundle:** Single copy of each file, no unused scripts, and Firebase Auth/Firestore rules enforced.
+## Fixes Included in v70
+1. **Full CSV Backup & Restore Fidelity:** Keeps `itemsJson`, `lotsJson`, `depositsJson`, and `archivedCyclesJson` intact so multi-day same-name credits and ledgers restore cleanly without corruption.
+2. **Complete English / Amharic Localization:** Expands `applyTranslations()` across buttons, credits, backup/restore controls, and password management.
+3. **Password Confirm + Hold-to-Reveal Eye Icon:** Adds Confirm New Password validation, press-and-hold eye reveal (`👁️`) on password fields, and Assistant Forgot Password reset flow.
