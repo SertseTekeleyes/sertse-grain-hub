@@ -681,6 +681,33 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         return norm;
       }
     }
+    
+    function normalizeEthPhone(raw){
+      let s = String(raw || '').trim().replace(/[\s\-()]/g, '');
+      if (!s) return '';
+      if (s.startsWith('+251')) {
+        s = s.slice(4);
+      } else if (s.startsWith('251')) {
+        s = s.slice(3);
+      }
+      // Strip any leading zeros (e.g., 09... -> 9..., 07... -> 7...)
+      s = s.replace(/^0+/, '');
+      if (!s) return '';
+      return '+251' + s;
+    }
+    function bindEthPhoneInputs(){
+      const ids = ['sale-phone','pur-phone','oc-phone','nb-phone','ebr-phone','ec-phone'];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.ethPhoneBound === '1') return;
+        el.dataset.ethPhoneBound = '1';
+        el.placeholder = '+251 9...';
+        el.addEventListener('blur', () => {
+          if (el.value.trim()) el.value = normalizeEthPhone(el.value);
+        });
+      });
+    }
+
     function collectKnownParties(){
       const map = new Map();
       const add = (kind, name, phone) => {
@@ -2589,15 +2616,15 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       return (state.sales||[]).filter(s=>{
         if(pf!=='all'&&(s.payType||'cash')!==pf)return false;
         if(!q)return true;
-        return String(s.customer||'').toLowerCase().includes(q)||String(s.grainName||'').toLowerCase().includes(q)||String(s.id||'').toLowerCase().includes(q);
-      });
+        return String(s.customer||'').toLowerCase().includes(q)||String(s.grainName||'').toLowerCase().includes(q)||String(s.phone||'').toLowerCase().includes(q)||String(formatEthiopianDate(s.date)||'').toLowerCase().includes(q)||String(s.id||'').toLowerCase().includes(q);
+      }).sort((a,b)=>(new Date(b.updatedAtIso||b.updatedAt||b.clientTimestamp||b.date||0).getTime()||0)-(new Date(a.updatedAtIso||a.updatedAt||a.clientTimestamp||a.date||0).getTime()||0));
     }
     function getFilteredPurchasesRows(){
       const q=(document.getElementById('pur-search')?.value||'').trim().toLowerCase();
       return (state.purchases||[]).filter(p=>{
         if(!q)return true;
-        return String(p.supplier||'').toLowerCase().includes(q)||String(p.grainName||'').toLowerCase().includes(q)||String(p.origin||'').toLowerCase().includes(q)||String(p.id||'').toLowerCase().includes(q);
-      });
+        return String(p.supplier||'').toLowerCase().includes(q)||String(p.grainName||'').toLowerCase().includes(q)||String(p.origin||'').toLowerCase().includes(q)||String(p.phone||'').toLowerCase().includes(q)||String(formatEthiopianDate(p.date)||'').toLowerCase().includes(q)||String(p.id||'').toLowerCase().includes(q);
+      }).sort((a,b)=>(new Date(b.updatedAtIso||b.updatedAt||b.clientTimestamp||b.date||0).getTime()||0)-(new Date(a.updatedAtIso||a.updatedAt||a.clientTimestamp||a.date||0).getTime()||0));
     }
     function exportFilteredSalesCSV(){const rows=getFilteredSalesRows();downloadCsv(`sertse_sales_filtered_${todayISO()}.csv`,[['ID','Date','Customer','Grain','Qty(kg)','Total','Paid','PL'],...rows.map(s=>[s.id,formatEthiopianDate(s.date),s.customer,s.grainName,s.qtyKg,s.total,s.paid,s.realizedPL])]);}
     function exportFilteredPurchasesCSV(){const rows=getFilteredPurchasesRows();downloadCsv(`sertse_purchases_filtered_${todayISO()}.csv`,[['ID','Date','Supplier','Origin','Grain','Qty(kg)','Total','Paid'],...rows.map(p=>[p.id,formatEthiopianDate(p.date),p.supplier,p.origin||'',p.grainName,p.qtyKg,p.total,p.paid])]);}
@@ -2669,11 +2696,23 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const kindSel = document.getElementById('oc-kind');
       if (!nameInp) return;
       const q = nameInp.value.trim().toLowerCase();
-      if (!q) return;
-      const match = collectKnownParties().find(p => p.name.toLowerCase() === q);
+      if (!q) {
+        if (phoneInp && phoneInp.dataset.autoFilled === '1') { phoneInp.value = ''; delete phoneInp.dataset.autoFilled; }
+        return;
+      }
+      const match = collectKnownParties().find(p => p.name.trim().toLowerCase() === q);
       if (match) {
         if (kindSel) kindSel.value = match.kind;
-        if (phoneInp && match.phone && !phoneInp.value) phoneInp.value = match.phone;
+        if (phoneInp) {
+          phoneInp.value = match.phone ? normalizeEthPhone(match.phone) : '';
+          phoneInp.dataset.autoFilled = '1';
+        }
+      } else {
+        // Strict clear: spelling/name no longer matches an existing record
+        if (phoneInp && phoneInp.dataset.autoFilled === '1') {
+          phoneInp.value = '';
+          delete phoneInp.dataset.autoFilled;
+        }
       }
     }
 
@@ -3055,14 +3094,14 @@ function printSmartReport(){
         lines.push('');
       };
       pushBackupSec('GRAINS',['id','name','origin','categoryId','stockKg','stockAdjustmentKg','minStockKg','buyPriceQ','sellPriceQ'],(state.grains||[]).map(g=>[g.id,g.name,g.origin||'',g.categoryId||'teff',g.stockKg||0,g.stockAdjustmentKg||0,g.minStockKg||400,g.buyPriceQ||0,g.sellPriceQ||0]));
-      pushBackupSec('SALES',['id','date','customer','phone','grainId','grainName','qtyKg','unitPriceQ','costPriceQ','total','paid','payType','realizedPL'],(state.sales||[]).map(s=>[s.id,s.date||'',s.customer,s.phone||'',s.grainId||'',s.grainName,s.qtyKg||0,s.unitPriceQ||0,s.costPriceQ||0,s.total||0,s.paid||0,s.payType||'cash',s.realizedPL||0]));
-      pushBackupSec('PURCHASES',['id','date','supplier','phone','origin','grainId','grainName','qtyQ','qtyKg','buyPriceQ','total','paid','payType'],(state.purchases||[]).map(p=>[p.id,p.date||'',p.supplier,p.phone||'',p.origin||'',p.grainId||'',p.grainName,p.qtyQ||0,p.qtyKg||0,p.buyPriceQ||0,p.total||0,p.paid||0,p.payType||'cash']));
+      pushBackupSec('SALES',['id','date','customer','phone','grainId','grainName','qtyKg','unitPriceQ','costPriceQ','total','paid','payType','realizedPL'],(state.sales||[]).map(s=>[s.id,formatEthiopianDate(s.date||todayISO()),s.customer,s.phone||'',s.grainId||'',s.grainName,s.qtyKg||0,s.unitPriceQ||0,s.costPriceQ||0,s.total||0,s.paid||0,s.payType||'cash',s.realizedPL||0]));
+      pushBackupSec('PURCHASES',['id','date','supplier','phone','origin','grainId','grainName','qtyQ','qtyKg','buyPriceQ','total','paid','payType'],(state.purchases||[]).map(p=>[p.id,formatEthiopianDate(p.date||todayISO()),p.supplier,p.phone||'',p.origin||'',p.grainId||'',p.grainName,p.qtyQ||0,p.qtyKg||0,p.buyPriceQ||0,p.total||0,p.paid||0,p.payType||'cash']));
       pushBackupSec('CUSTOMER_CREDITS',['id','name','phone','paid','itemsJson'],(state.customerCredits||[]).map(a=>[a.id,a.name,a.phone||'',a.paid||0,JSON.stringify(a.items||[])]));
       pushBackupSec('SUPPLIER_CREDITS',['id','name','phone','paid','itemsJson'],(state.supplierCredits||[]).map(a=>[a.id,a.name,a.phone||'',a.paid||0,JSON.stringify(a.items||[])]));
-      pushBackupSec('OLD_CREDITS',['id','kind','date','name','phone','note','paid','total','itemsJson'],(state.oldCredits||[]).map(r=>[r.id,r.kind||'customer',r.date||'',r.name,r.phone||'',r.note||'',r.paid||0,r.total||0,JSON.stringify(r.items||[])]));
+      pushBackupSec('OLD_CREDITS',['id','kind','date','name','phone','note','paid','total','itemsJson'],(state.oldCredits||[]).map(r=>[r.id,r.kind||'customer',formatEthiopianDate(r.date||todayISO()),r.name,r.phone||'',r.note||'',r.paid||0,r.total||0,JSON.stringify(r.items||[])]));
       pushBackupSec('BROKERS',['id','name','phone','isInactive','activeCycleNo','lotsJson','depositsJson','archivedCyclesJson'],(state.brokers||[]).map(b=>[b.id,b.name,b.phone||'',b.isInactive?1:0,b.activeCycleNo||1,JSON.stringify(b.lots||[]),JSON.stringify(b.deposits||[]),JSON.stringify(b.archivedCycles||[])]));
-      pushBackupSec('BALTINA',['id','batchName','batchNote','date','rawGrainId','rawGrainName','rawKg','outputName','outputKg','outputPriceQ','huskRevenue','expensesJson'],(state.baltinaBatches||[]).map(b=>[b.id,b.batchName||'',b.batchNote||'',b.date||'',b.rawGrainId||'',b.rawGrainName||'',b.rawKg||0,b.outputName,b.outputKg||0,b.outputPriceQ||0,b.huskRevenue||0,JSON.stringify(b.expenses||{})]));
-      pushBackupSec('RETURNS',['id','date','kind','grainId','grainName','qtyKg','priceQ','amount','party'],(state.returns||[]).map(r=>[r.id,r.date||'',r.kind||'sale_return',r.grainId||'',r.grainName,r.qtyKg||0,r.priceQ||0,r.amount||0,r.party||'']));
+      pushBackupSec('BALTINA',['id','batchName','batchNote','date','rawGrainId','rawGrainName','rawKg','outputName','outputKg','outputPriceQ','huskRevenue','expensesJson'],(state.baltinaBatches||[]).map(b=>[b.id,b.batchName||'',b.batchNote||'',formatEthiopianDate(b.date||todayISO()),b.rawGrainId||'',b.rawGrainName||'',b.rawKg||0,b.outputName,b.outputKg||0,b.outputPriceQ||0,b.huskRevenue||0,JSON.stringify(b.expenses||{})]));
+      pushBackupSec('RETURNS',['id','date','kind','grainId','grainName','qtyKg','priceQ','amount','party'],(state.returns||[]).map(r=>[r.id,formatEthiopianDate(r.date||todayISO()),r.kind||'sale_return',r.grainId||'',r.grainName,r.qtyKg||0,r.priceQ||0,r.amount||0,r.party||'']));
       const csv='\uFEFF'+lines.join('\n');
       const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
       const a=document.createElement('a');
@@ -3342,7 +3381,7 @@ function printSmartReport(){
     function editFirebaseAssistant(id){const rec=(state.assistants||[]).find(a=>a.id===id);if(!rec)return;editingAssistantId=rec.id;document.getElementById('fb-asst-name').value=rec.name||'';document.getElementById('fb-asst-email').value=rec.email||'';document.getElementById('fb-asst-old-pass').value='';document.getElementById('fb-asst-new-pass').value=rec.password||'';const p=rec.permissions||{};document.getElementById('fb-perm-sales').checked=Boolean(p.sales);document.getElementById('fb-perm-purchases').checked=Boolean(p.purchases);document.getElementById('fb-perm-baltina').checked=Boolean(p.baltina);document.getElementById('fb-perm-brokers').checked=Boolean(p.brokers);document.getElementById('fb-perm-credits').checked=Boolean(p.credits);document.getElementById('fb-perm-edit').checked=Boolean(p.edit);['sales','purchases','returns','baltina','inventory','credits','brokers','logs','settings','edit','delete'].forEach(k=>{const el=document.getElementById('fb-perm-'+k);if(el)el.checked=Boolean(p[k]);});}
     function deleteFirebaseAssistant(id){if(!isOwnerLoggedIn)return;state.assistants=(state.assistants||[]).filter(a=>a.id!==id);queueDeleteDoc('assistants',id);saveState();renderFirebaseAssistantsTable();toast('አሲስታንት ተሰርዟል');}
     function renderFirebaseAssistantsTable(){const tb=document.getElementById('fb-assistants-tbody');if(!tb)return;tb.innerHTML=(state.assistants||[]).map(a=>{const p=a.permissions||{};const badges=Object.entries(p).filter(([,v])=>v).map(([k])=>`<span class="badge ${k==='edit'?'b-wheat':'b-ok'}">${esc(k)}</span>`).join(' ')||'<span class="card-sub">ምንም</span>';return `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.email)}</td><td>${badges}</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-soft" onclick="editFirebaseAssistant('${a.id}')">✏️</button> <button type="button" class="btn btn-sm btn-danger" onclick="deleteFirebaseAssistant('${a.id}')">🗑️</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="card-sub">ምንም አሲስታንት አልተመዘገበም</td></tr>';}
-    function renderAll(){reconcileAllGrainStocks();renderFormSelects();onSaleGrainChange();onPurGrainChange();updateBaltinaPreview();updateRoleUI();renderDashboard();renderHistories();renderReturns();renderBaltina();renderInventory();renderCreditsHub();renderBrokers();renderFirebaseAssistantsTable();renderLogs();if(typeof window.refreshPasswordTargetOptions==='function')window.refreshPasswordTargetOptions();}
+    function renderAll(){reconcileAllGrainStocks();renderFormSelects();onSaleGrainChange();onPurGrainChange();updateBaltinaPreview();updateRoleUI();renderDashboard();renderHistories();renderReturns();renderBaltina();renderInventory();renderCreditsHub();renderBrokers();renderFirebaseAssistantsTable();renderLogs();if(typeof window.refreshPasswordTargetOptions==='function')window.refreshPasswordTargetOptions();if(typeof bindEthPhoneInputs==='function')bindEthPhoneInputs();}
     window.renderAll = renderAll;
     document.addEventListener('DOMContentLoaded',()=>{const nowIso=todayISO();mountEthDatePicker('sale-date-picker','sale-date',nowIso);mountEthDatePicker('pur-date-picker','pur-date',nowIso);mountEthDatePicker('ret-date-picker','ret-date',nowIso);mountEthDatePicker('balt-date-picker','balt-date',nowIso);applyTranslations();updateCreditNameRequirements();renderAll();showLoginGate('owner');(function(){const r=document.getElementById('gate-role'),e=document.getElementById('gate-email');if(r&&e&&r.value==='owner'&&!e.value)e.value='sertsetekeleyes@gmail.com';if(r&&e)r.addEventListener('change',()=>{if(r.value==='owner'&&!e.value)e.value='sertsetekeleyes@gmail.com';else if(r.value==='assistant'&&e.value==='sertsetekeleyes@gmail.com')e.value='';});})();if(navigator.onLine){flushSyncQueue(false);}window.addEventListener('resize',()=>{if(currentView==='dashboard')renderDashboard();});});
 
