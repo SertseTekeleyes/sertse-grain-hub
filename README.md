@@ -1,8 +1,9 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.27.73-clean-csv-restore`
+Version: `2026.12.27.74-full-i18n-no-auto-suggest`
 Project ID: `sertse-grain-hub`
 
-## Updates in v73
-- Added Confirm Password field + press-and-hold reveal (`👁️`) on Assistant Add/Edit password inputs.
-- Kept clean CSV backup/restore (`GRAINS`, `SALES`, `PURCHASES`, `CREDITS`, `OLD_CREDITS`, `BROKER_LOTS`, `BROKER_DEPOSITS`, `BALTINA`, `RETURNS`) with UTF-8 BOM and strict prefix party auto-fill.
+## Updates in v74
+- Removed English grain auto-suggestion dictionary (`GRAIN_NAME_EN` auto-suggestions) so user-entered names are never auto-replaced or suggested in English.
+- Expanded `applyTranslations()` to switch cards, subtitles, labels, table headers, buttons, and placeholders cleanly between Amharic and English.
+- Preserved clean CSV backup/restore, strict prefix party auto-fill, password confirm + eye reveal, and hardened Firestore rules.

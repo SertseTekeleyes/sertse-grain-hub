@@ -1259,31 +1259,9 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function onDepositBankSelectChange(sId,wId,iId){const sel=document.getElementById(sId),wrap=document.getElementById(wId),inp=document.getElementById(iId);if(!sel||!wrap)return;const c=sel.value==='__CUSTOM__';wrap.style.display=c?'':'none';if(c&&inp)inp.focus();}
     function resolveBankSelection(sId,iId){const v=document.getElementById(sId)?.value||'';if(v!=='__CUSTOM__')return v;const c=(document.getElementById(iId)?.value||'').trim();if(!c)return '';if(!state.banks.includes(c))state.banks.unshift(c);return c;}
 
-        const GRAIN_NAME_EN = {
-      'ነጭ ጤፍ': 'White Teff',
-      'ቀይ ጤፍ': 'Red Teff',
-      'ሰርገኛ ጤፍ': 'Sergegna Teff',
-      'ጥቁር ጤፍ': 'Black Teff',
-      'ስንዴ': 'Wheat',
-      'በቆሎ': 'Maize',
-      'አተር': 'Peas',
-      'ሽምብራ': 'Chickpeas',
-      'ባቄላ': 'Fava Beans',
-      'ምስር': 'Lentils',
-      'የአተር ሽሮ': 'Pea Shiro',
-      'ባልትና': 'Baltina'
-    };
+    const GRAIN_NAME_EN = {};
     function localizeGrainName(name){
-      const raw = String(name || '').trim();
-      if (!raw) return '';
-      if (currentLang === 'en') {
-        const k = normalizeGrainKey(raw);
-        for (const [amKey, enVal] of Object.entries(GRAIN_NAME_EN)) {
-          if (normalizeGrainKey(amKey) === k) return enVal;
-        }
-        return raw;
-      }
-      return raw;
+      return String(name || '').trim();
     }
     function localizePartyLabel(kind){
       if (currentLang === 'en') return kind === 'supplier' ? 'Supplier' : 'Customer';
@@ -2591,7 +2569,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function refreshSuggestionLists(){
       const gList = document.getElementById('grain-suggestions-list');
       if (gList) {
-        const names = new Set([...Object.keys(GRAIN_NAME_EN), ...Object.values(GRAIN_NAME_EN), ...(state.grains || []).map(g => g.name).filter(Boolean)]);
+        const names = new Set((state.grains || []).map(g => g.name).filter(Boolean));
         gList.innerHTML = Array.from(names).map(n => `<option value="${esc(n)}"></option>`).join('');
       }
       const pList = document.getElementById('party-suggestions-list');
@@ -3196,57 +3174,93 @@ function printSmartReport(){
         const k=el.getAttribute('data-i18n');
         if(d[k])el.textContent=d[k];
       });
-      const setText=(sel,amTxt,enTxt)=>{const el=document.querySelector(sel);if(el)el.textContent=isEn?enTxt:amTxt;};
-      setText('#view-returns .card-title','↩️ የተመላሽ እና የማካካሻ መመዝገቢያ (Returns & Refunds)','↩️ Returns & Refunds');
-      setText('#view-returns .card-sub','ከሽያጭ ወይም ከግዢ የተመለሰ እህል/ገንዘብ ይመዝግቡ፤ ክምችት እና ሂሳብ በራስ-ሰር ይስተካከላሉ።','Record returned grain or refunds; stock and ledgers update automatically.');
-      setText('#view-baltina .card-title','🍲 የባልትና እና ሽሮ ማቀነባበሪያ (Baltina Batch)','🍲 Baltina & Shiro Processing (Batch)');
-      setText('#old-credits-card .card-title','🕰️ የድሮ ዱቤዎች መዝገብ','🕰️ Legacy / Old Credits Ledger');
-      setText('#old-credits-card .card-sub','ከሶፍትዌሩ በፊት የነበሩ የድሮ ዱቤዎች ለብቻቸው እዚህ ይቀመጣሉ፤ ክምችትን፣ ሽያጭን እና ግዢን አይነኩም።','Legacy credits prior to this app are stored separately and do not affect stock or sales.');
-      setText('#view-logs .card-title','የእንቅስቃሴ መዝገብ','Activity Logs');
-      setText('#view-settings .card-title','🔐 የአካውንት ሎጊን እና ሚና መቀየሪያ (Owner / Assistant)','🔐 Account Login & Role Switcher (Owner / Assistant)');
-      setText('[data-i18n="pwdTitle"]','🔑 የፓስወርድ መቀየሪያ እና ፎርጎት ፓስወርድ (Owner & Assistants)','🔑 Password Change & Forgot Password (Owner & Assistants)');
-      setText('[data-i18n="pwdSelectAccount"]','አካውንት ይምረጡ','Select Account');
-      setText('[data-i18n="pwdEmail"]','ኢሜይል','Email');
-      setText('[data-i18n="pwdOld"]','የድሮ / የአሁኑ ፓስወርድ','Current / Old Password');
-      setText('[data-i18n="pwdNew"]','አዲስ ፓስወርድ (ቢያንስ 6 ፊደል)','New Password (min 6 chars)');
-      setText('[data-i18n="pwdConfirm"]','አዲስ ፓስወርድ ያረጋግጡ (Confirm)','Confirm New Password');
-      document.querySelectorAll('button, label.btn').forEach(el => {
-        if (el.closest('.topbar-actions, .desktop-nav, .bottom-nav')) return;
-        if (!el.dataset.amHtml) el.dataset.amHtml = el.innerHTML;
-        const t = el.textContent.trim();
-        const map = {
-          '➕ የድሮ ዱቤ': '➕ Old Credit',
-          '📥 CSV አስገባ': '📥 Import CSV',
-          '📊 ሙሉ Excel (CSV) ባክአፕ': '📊 Full Excel (CSV) Backup',
-          '📥 JSON ባክአፕ አውርድ': '📥 Download JSON Backup',
-          '📤 ሙሉ ባክአፕ አስገባ (JSON / Excel CSV)': '📤 Import Backup (JSON / Excel CSV)',
-          '📊 ሽያጭ CSV': '📊 Sales CSV',
-          '📊 ግዢ CSV': '📊 Purchases CSV',
-          '💾 ፓስወርድ ቀይር': '💾 Change Password',
-          '✉️ ፎርጎት ፓስወርድ (Forgot Password)': '✉️ Forgot Password',
-          '➕ አዲስ እህል በክምችት ጨምር': '➕ Add Grain to Stock',
-          '📥 ፊልተር CSV': '📥 Filter CSV',
-          '↩️ ተመላሽ አስቀምጥ': '↩️ Save Return',
-          '🍲 ባች አስቀምጥ': '🍲 Save Batch'
-        };
-        if (isEn && map[t]) {
-          const icon = t.split(' ')[0];
-          el.textContent = map[t];
-        } else if (!isEn && el.dataset.amHtml) {
-          el.innerHTML = el.dataset.amHtml;
-        }
-      });
-      const thMap={
+      const phraseMap={
+        '↩️ የተመላሽ እና የማካካሻ መመዝገቢያ (Returns & Refunds)':'↩️ Returns & Refunds',
+        'ከሽያጭ ወይም ከግዢ የተመለሰ እህል/ገንዘብ ይመዝግቡ፤ ክምችት እና ሂሳብ በራስ-ሰር ይስተካከላሉ።':'Record returned grain or refunds; stock and ledgers update automatically.',
+        '🍲 የባልትና እና ሽሮ ማቀነባበሪያ (Baltina Batch)':'🍲 Baltina & Shiro Processing (Batch)',
+        'የባልትና ባቾች ዝርዝር':'Baltina Batches List',
+        '🕰️ የድሮ ዱቤዎች መዝገብ':'🕰️ Legacy / Old Credits Ledger',
+        'ከሶፍትዌሩ በፊት የነበሩ የድሮ ዱቤዎች ለብቻቸው እዚህ ይቀመጣሉ፤ ክምችትን፣ ሽያጭን እና ግዢን አይነኩም።':'Legacy credits prior to this app are stored separately and do not affect stock or sales.',
+        'የእንቅስቃሴ መዝገብ':'Activity Logs',
+        '🔐 የአካውንት ሎጊን እና ሚና መቀየሪያ (Owner / Assistant)':'🔐 Account Login & Role Switcher (Owner / Assistant)',
+        '🔑 የፓስወርድ መቀየሪያ እና ፎርጎት ፓስወርድ (Owner & Assistants)':'🔑 Password Change & Forgot Password (Owner & Assistants)',
+        'አካውንት ይምረጡ':'Select Account',
+        'ኢሜይል':'Email',
+        'የድሮ / የአሁኑ ፓስወርድ':'Current / Old Password',
+        'አዲስ ፓስወርድ (ቢያንስ 6 ፊደል)':'New Password (min 6 chars)',
+        'አዲስ ፓስወርድ ያረጋግጡ (Confirm)':'Confirm New Password',
+        'ባክአፕ እና ዳታ አስተዳደር':'Backup & Data Management',
+        'ሙሉ ዳታውን በJSON አውርደው ያስቀምጡ፣ ይመልሱ ወይም ሽያጭ/ግዢ በCSV ያውርዱ።':'Download full JSON backup, restore, or export sales/purchases as CSV.',
+        '👥 የአሲስታንት አስተዳደር እና ፓስወርድ መቀየሪያ (Firebase Firestore + Auth)':'👥 Assistant Management & Password Reset (Firebase Firestore + Auth)',
+        'የአሲስታንት ስም':'Assistant Name',
+        'የነበረው / የአሁኑ ፓስወርድ (ለማረጋገጫ/መቀየሪያ)':'Current / Old Password',
+        'አዲስ የእህል ስም':'New Grain Name',
+        'ምድብ':'Category',
+        'ብዛት (ኩ)':'Qty (Q)',
+        'የመግዣ ዋጋ / ኩ':'Buy Price / Q',
+        'የመሸጫ ዋጋ / ኩ':'Sell Price / Q',
+        'የመጣበት ቦታ':'Origin',
+        'የክፍያ ሁኔታ':'Payment Type',
+        'አሁን የተከፈለ':'Paid Now',
+        'የአቅራቢ ስም':'Supplier Name',
+        'ስልክ':'Phone',
+        'ጥሬ እህል':'Raw Grain',
+        'የገባ ብዛት (ኩ)':'Input Qty (Q)',
+        'የባች ስም (Batch Name)':'Batch Name',
+        'የውጤት ስም':'Output Name',
+        'የወጣ ብዛት (ኩ)':'Output Qty (Q)',
+        'የገለባ ሽያጭ (ብር)':'Husk Revenue (ETB)',
+        'የእንጨት / እሳት ወጪ':'Firewood / Fuel Cost',
+        'የኤሌክትሪክ ወጪ':'Electricity Cost',
+        'ሰራተኛ እና ማዳበሪያ':'Labor & Supplies',
+        'ትራንስፖርት':'Transport',
+        'የባች ማስታወሻ (Batch Note — ለምሳሌ ከማን እንደተገዛ)':'Batch Note',
+        'የተመላሽ ታሪክ':'Returns History',
+        '🤝 የደላላ ተመላሽ እና የትርፍ ማጣጫ ሪኮርዶች':'🤝 Broker Returns & Profit Settlements',
+        'የደንበኞች ዱቤ':'Customer Credit',
+        'የግዢ ዱቤ':'Supplier Credit',
+        'የተጣራ ዱቤ':'Net Credit',
         'ቀን':'Date','ደንበኛ':'Customer','አቅራቢ':'Supplier','እህል':'Grain','ቦታ':'Origin',
         'መጠን':'Qty','ብዛት':'Qty','ጠቅላላ':'Total','ትርፍ/ኪሳራ':'P/L','ድርጊት':'Action',
         'አይነት':'Type','ስም':'Name','መዝገብ':'Items','የተከፈለ':'Paid','ቀሪ':'Balance',
         'ሁኔታ':'Status','የእህል ዝርዝር':'Grain Details','ሂደት':'Process','ገባ / ወጣ':'In / Out',
-        'ወጪዎች':'Expenses','ገለባ':'Husk','ዝርዝር':'Details','መሳሪያ / Device ID':'Device / ID'
+        'ወጪዎች':'Expenses','ገለባ':'Husk','ዝርዝር':'Details','ባንክ':'Bank','ትራንዛክሽን አይዲ':'Ref / Tx ID',
+        'ዙር':'Cycle','የተዘጋበት ቀን':'Closed Date','ሎቶች':'Lots','ፍቃዶች':'Permissions',
+        '➕ የድሮ ዱቤ':'➕ Old Credit',
+        '📥 CSV አስገባ':'📥 Import CSV',
+        '📊 ሙሉ Excel (CSV) ባክአፕ':'📊 Full Excel (CSV) Backup',
+        '📥 JSON ባክአፕ አውርድ':'📥 Download JSON Backup',
+        '📤 ሙሉ ባክአፕ አስገባ (JSON / Excel CSV)':'📤 Import Backup (JSON / Excel CSV)',
+        '📊 ሽያጭ CSV':'📊 Sales CSV',
+        '📊 ግዢ CSV':'📊 Purchases CSV',
+        '💾 ፓስወርድ ቀይር':'💾 Change Password',
+        '✉️ ፎርጎት ፓስወርድ (Forgot Password)':'✉️ Forgot Password',
+        '➕ አዲስ እህል በክምችት ጨምር':'➕ Add Grain to Stock',
+        '📥 ፊልተር CSV':'📥 Filter CSV',
+        '↩️ ተመላሽ አስቀምጥ':'↩️ Save Return',
+        '🍲 ባች አስቀምጥ':'🍲 Save Batch',
+        'የዛሬ':'Today','ሳምንታዊ':'Weekly','ወርሃዊ':'Monthly','ዓመታዊ':'Yearly','ሁሉም':'All','ከስተም':'Custom',
+        '🖨️ አትም':'🖨️ Print','🧹 ክሊር':'🧹 Clear','↻ አጽዳ':'↻ Clear','🚪 ውጣ':'🚪 Logout','🔑 PIN ቀይር':'🔑 Change PIN'
       };
-      document.querySelectorAll('th').forEach(th=>{
-        if(!th.dataset.amText)th.dataset.amText=th.textContent.trim();
-        const raw=th.dataset.amText;
-        th.textContent=(isEn&&thMap[raw])?thMap[raw]:raw;
+      const revMap=Object.fromEntries(Object.entries(phraseMap).map(([am,en])=>[en,am]));
+      const mapText=(txt)=>{
+        const t=String(txt||'').trim();
+        if(!t)return txt;
+        if(isEn&&phraseMap[t])return phraseMap[t];
+        if(!isEn&&revMap[t])return revMap[t];
+        return txt;
+      };
+      document.querySelectorAll('.card-title, .card-sub, .kpi-label, label, th, button, label.btn, .seg-btn, .pill').forEach(el=>{
+        if(el.closest('.topbar-actions, .desktop-nav, .bottom-nav'))return;
+        if(el.querySelector('input, select, textarea'))return;
+        if(!el.dataset.amText)el.dataset.amText=el.textContent.trim();
+        const raw=el.dataset.amText;
+        el.textContent=isEn?mapText(raw):raw;
+      });
+      document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(inp=>{
+        if(!inp.dataset.amPh)inp.dataset.amPh=inp.placeholder;
+        const raw=inp.dataset.amPh;
+        inp.placeholder=isEn?mapText(raw):raw;
       });
     }
     function importJsonBackup(event){const file=event.target?.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{state={...defaultState(),...JSON.parse(String(reader.result||"{}"))};saveState();renderAll();toast("ባክአፕ ተመልሷል");}catch{toast("ትክክለኛ JSON ፋይል አይደለም");}};reader.readAsText(file);event.target.value="";}
