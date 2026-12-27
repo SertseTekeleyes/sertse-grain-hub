@@ -1,9 +1,9 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.27.77-xlsx-sheets-filter-sort`
+Version: `2026.12.27.78-oc-card-filters-i18n`
 Project ID: `sertse-grain-hub`
 
-## Updates in v77
-- Replaced single-sheet CSV export with a true multi-sheet Excel (`.xlsx`) workbook via SheetJS (`8` clean tabs: `1-ግዢ`, `2-ሽያጭ`, `3-የድሮ ዱቤ` with merged cells for same name, `4-ክምችት`, `5-ዱቤዎች`, `6-ባልትና`, `7-ተመላሽ`, `8-ደላላ`). Removed raw `itemsJson`/`expensesJson` columns completely and formatted all dates in Ethiopian calendar text.
-- Replaced "Filter CSV" buttons with interactive **Filter / Sort** modal (`openTableFilterModal`) allowing filtering by grain type and sorting by recent update, name, or amount.
-- Added an **Old Credit (`የድሮ ዱቤ`)** KPI card directly on the Dashboard.
+## Updates in v78
+- Expanded the **Old Credit (`የድሮ ዱቤ`)** card on the Dashboard to show a full breakdown: **Total (`አጠቃላይ`)**, **Paid (`የተከፈለ`)**, and **Unpaid (`ያልተከፈለ`)**, along with the active record count.
+- Upgraded the **Filter / Sort** modal (`openTableFilterModal`) with **Date Range (`From Date` / `To Date`)**, **Payment Status (`Cash`, `Partial`, `Credit`)**, **Grain Type**, and expanded **Sort By** options (`Recently Updated`, `Date Newest/Oldest`, `Name A-Z`, `Amount High/Low`).
+- Improved bilingual Amharic/English (`I18N`) support across Dashboard cards, KPI sub-notes (`active`, `sales`), and filter modal labels.
