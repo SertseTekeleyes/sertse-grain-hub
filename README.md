@@ -1,9 +1,8 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.26.70-csv-en-pwd-eye`
+Version: `2026.12.27.73-clean-csv-restore`
 Project ID: `sertse-grain-hub`
 
-## Fixes Included in v70
-1. **Full CSV Backup & Restore Fidelity:** Keeps `itemsJson`, `lotsJson`, `depositsJson`, and `archivedCyclesJson` intact so multi-day same-name credits and ledgers restore cleanly without corruption.
-2. **Complete English / Amharic Localization:** Expands `applyTranslations()` across buttons, credits, backup/restore controls, and password management.
-3. **Password Confirm + Hold-to-Reveal Eye Icon:** Adds Confirm New Password validation, press-and-hold eye reveal (`👁️`) on password fields, and Assistant Forgot Password reset flow.
+## Updates in v73
+- Added Confirm Password field + press-and-hold reveal (`👁️`) on Assistant Add/Edit password inputs.
+- Kept clean CSV backup/restore (`GRAINS`, `SALES`, `PURCHASES`, `CREDITS`, `OLD_CREDITS`, `BROKER_LOTS`, `BROKER_DEPOSITS`, `BALTINA`, `RETURNS`) with UTF-8 BOM and strict prefix party auto-fill.
