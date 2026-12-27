@@ -405,6 +405,7 @@
             <span class="badge b-neutral" id="old-cred-total-badge">ጠቅላላ: 0.00 ብር</span>
             <span class="badge b-ok" id="old-cred-paid-badge">የተከፈለ: 0.00 ብር</span>
             <span class="badge b-danger" id="old-cred-rem-badge">ቀሪ: 0.00 ብር</span>
+            <button type="button" class="btn btn-sm btn-soft" onclick="openTableFilterModal('oldCredits')">🔍 ፊልተር / Sort</button>
             <button type="button" class="btn btn-sm btn-primary" onclick="openOldCreditModal()">➕ የድሮ ዱቤ</button>
           </div>
         </div>
@@ -2175,25 +2176,51 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const tb = document.getElementById('old-credits-tbody');
       if (!tb) return;
       const q = (document.getElementById('credit-search')?.value || '').trim().toLowerCase();
+      const gf = window._tableGrainFilter?.oldCredits || 'all';
+      const pf = window._tablePayFilter?.oldCredits || 'all';
+      const dFrom = window._tableDateFrom?.oldCredits || '';
+      const dTo = window._tableDateTo?.oldCredits || '';
+      const sortBy = window._tableSort?.oldCredits || 'recent';
       const rawList = (state.oldCredits || []).filter(r => {
         if (creditFilter === 'customer' && r.kind !== 'customer') return false;
         if (creditFilter === 'supplier' && r.kind !== 'supplier') return false;
+        const tot = Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
+        const rem = Math.max(0, tot - Number(r.paid || 0));
+        const isDone = rem <= 0.01;
+        if (pf === 'unpaid' && isDone) return false;
+        if (pf === 'paid' && !isDone) return false;
+        if (gf !== 'all' && !(r.items || []).some(it => String(it.grainName || '') === gf)) return false;
+        const iso = normalizeDateISO(r.date || '');
+        if (dFrom && iso && iso < dFrom) return false;
+        if (dTo && iso && iso > dTo) return false;
         if (q && !String(r.name || '').toLowerCase().includes(q) && !(r.items || []).some(it => String(it.grainName || '').toLowerCase().includes(q))) return false;
         return true;
       });
-      // Sort: UNPAID on top (most recently updated first), SETTLED/PAID on bottom
-      rawList.sort((a, b) => {
-        const aTot = Number(a.total ?? (a.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
-        const aRem = Math.max(0, aTot - Number(a.paid || 0));
-        const bTot = Number(b.total ?? (b.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
-        const bRem = Math.max(0, bTot - Number(b.paid || 0));
-        const aDone = aRem <= 0.01 ? 1 : 0;
-        const bDone = bRem <= 0.01 ? 1 : 0;
-        if (aDone !== bDone) return aDone - bDone;
-        const aTime = new Date(a.updatedAt || a.date || 0).getTime() || 0;
-        const bTime = new Date(b.updatedAt || b.date || 0).getTime() || 0;
-        return bTime - aTime;
-      });
+      if (sortBy === 'name') {
+        rawList.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      } else if (sortBy === 'amount_desc') {
+        rawList.sort((a, b) => Number(b.total ?? 0) - Number(a.total ?? 0));
+      } else if (sortBy === 'amount_asc') {
+        rawList.sort((a, b) => Number(a.total ?? 0) - Number(b.total ?? 0));
+      } else if (sortBy === 'date_desc') {
+        rawList.sort((a, b) => String(normalizeDateISO(b.date) || '').localeCompare(String(normalizeDateISO(a.date) || '')));
+      } else if (sortBy === 'date_asc') {
+        rawList.sort((a, b) => String(normalizeDateISO(a.date) || '').localeCompare(String(normalizeDateISO(b.date) || '')));
+      } else {
+        // Default: UNPAID on top (most recently updated first), SETTLED/PAID on bottom
+        rawList.sort((a, b) => {
+          const aTot = Number(a.total ?? (a.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
+          const aRem = Math.max(0, aTot - Number(a.paid || 0));
+          const bTot = Number(b.total ?? (b.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
+          const bRem = Math.max(0, bTot - Number(b.paid || 0));
+          const aDone = aRem <= 0.01 ? 1 : 0;
+          const bDone = bRem <= 0.01 ? 1 : 0;
+          if (aDone !== bDone) return aDone - bDone;
+          const aTime = new Date(a.updatedAt || a.date || 0).getTime() || 0;
+          const bTime = new Date(b.updatedAt || b.date || 0).getTime() || 0;
+          return bTime - aTime;
+        });
+      }
       const grandTotal = rawList.reduce((s, r) => s + Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0)), 0);
       const grandPaid = rawList.reduce((s, r) => s + Number(r.paid || 0), 0);
       const grandRem = Math.max(0, grandTotal - grandPaid);
@@ -2621,11 +2648,11 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function saveInventoryGrainEdits(grainId){const g=state.grains.find(x=>x.id===grainId);if(!g)return;const name=(document.getElementById('eg-name')?.value||g.name).trim();if(!name){toast('የእህል ስም ያስገቡ');return;}g.name=name;g.origin=(document.getElementById('eg-origin')?.value||'').trim();g.buyPriceQ=Math.max(0,Number(document.getElementById('eg-buy-q')?.value||0));g.sellPriceQ=Math.max(0,Number(document.getElementById('eg-sell-q')?.value||0));g.stockAdjustmentKg=Number(document.getElementById('eg-adj-q')?.value||0)*100;g.updatedAt=new Date().toISOString();reconcileAllGrainStocks(false);queueUpsert('grains',g);addLog('inventory',`Edited grain ${name}`);saveState();closeModal();renderAll();toast('ክምችት ተሻሽሏል');}
     function deleteInventoryGrain(grainId){if(!isOwnerLoggedIn&&!(currentAccountRole==='assistant'&&hasAssistantPerm('delete'))){switchView('settings');toast('በፐርሚሽን መሰረዝ ፍቃድ አልተሰጠም');return;}const g=state.grains.find(x=>x.id===grainId);if(!g)return;const linkedSales=(state.sales||[]).some(s=>matchesGrain(g,s.grainId,s.grainName));const linkedPurchases=(state.purchases||[]).some(p=>matchesGrain(g,p.grainId,p.grainName));const linkedReturns=(state.returns||[]).some(r=>matchesGrain(g,r.grainId,r.grainName));const linkedBaltina=(state.baltinaBatches||[]).some(b=>matchesGrain(g,b.rawGrainId,b.rawGrainName)||b.outputName===g.name);const linkedBrokers=(state.brokers||[]).some(br=>(br.lots||[]).some(l=>matchesGrain(g,l.grainId,l.grainName))||(br.archivedCycles||[]).some(c=>(c.lots||[]).some(l=>matchesGrain(g,l.grainId,l.grainName))));const linkedCurrentCredits=[...(state.customerCredits||[]),...(state.supplierCredits||[])].some(a=>(a.items||[]).some(it=>matchesGrain(g,it.grainId,it.grainName)||(it.ref&&(state.sales||[]).some(s=>s.id===it.ref&&matchesGrain(g,s.grainId,s.grainName))||(state.purchases||[]).some(p=>p.id===it.ref&&matchesGrain(g,p.grainId,p.grainName)))));if(linkedSales||linkedPurchases||linkedCurrentCredits||linkedReturns||linkedBaltina||linkedBrokers){const reasons=[];if(linkedPurchases)reasons.push('ግዢ');if(linkedSales)reasons.push('ሽያጭ');if(linkedCurrentCredits)reasons.push('ዱቤ');if(linkedBrokers)reasons.push('ደላላ');if(linkedBaltina)reasons.push('ባልትና');if(linkedReturns)reasons.push('ተመላሽ');toast(`ይህ እህል ከ${reasons.join('/')} ጋር ስለተያያዘ ቀጥታ ከክምችት አይሰረዝም።`);return;}openDeleteConfirmModal({title:`ክምችት ሰርዝ — ${g.name}`,subtitle:'ይህ እህል ከክምችት ዝርዝር ይሰረዛል (ከድሮ ዱቤ ጋር አይያያዝም)',onConfirm:()=>{state.grains=state.grains.filter(x=>x.id!==grainId);queueDeleteDoc('grains',grainId);addLog('inventory',`Deleted grain ${g.name}`);saveState();renderAll();toast('እህሉ ከክምችት ተሰርዟል');}});}
     
-    window._tableSort = { sales: 'recent', purchases: 'recent', inventory: 'name' };
-    window._tableGrainFilter = { sales: 'all', purchases: 'all', inventory: 'all' };
-    window._tablePayFilter = { sales: 'all', purchases: 'all' };
-    window._tableDateFrom = { sales: '', purchases: '' };
-    window._tableDateTo = { sales: '', purchases: '' };
+    window._tableSort = { sales: 'recent', purchases: 'recent', inventory: 'name', oldCredits: 'recent' };
+    window._tableGrainFilter = { sales: 'all', purchases: 'all', inventory: 'all', oldCredits: 'all' };
+    window._tablePayFilter = { sales: 'all', purchases: 'all', oldCredits: 'all' };
+    window._tableDateFrom = { sales: '', purchases: '', oldCredits: '' };
+    window._tableDateTo = { sales: '', purchases: '', oldCredits: '' };
     function openTableFilterModal(kind){
       const isEn = currentLang === 'en';
       const curSort = window._tableSort[kind] || (kind==='inventory'?'name':'recent');
@@ -2637,7 +2664,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const sortOpts = kind === 'inventory'
         ? `<option value="name" ${curSort==='name'?'selected':''}>${isEn?'Name (A-Z)':'በስም (A-Z)'}</option><option value="stock_desc" ${curSort==='stock_desc'?'selected':''}>${isEn?'Stock (High → Low)':'በክምችት (ከብዙ ወደ ትንሽ)'}</option><option value="stock_asc" ${curSort==='stock_asc'?'selected':''}>${isEn?'Stock (Low → High)':'በክምችት (ከትንሽ ወደ ብዙ)'}</option>`
         : `<option value="recent" ${curSort==='recent'?'selected':''}>${isEn?'Recently Updated (Top)':'በቅርብ ጊዜ የተዘመነ (ከላይ)'}</option><option value="date_desc" ${curSort==='date_desc'?'selected':''}>${isEn?'Date (Newest First)':'በቀን (አዲስ መጀመሪያ)'}</option><option value="date_asc" ${curSort==='date_asc'?'selected':''}>${isEn?'Date (Oldest First)':'በቀን (ቆየ መጀመሪያ)'}</option><option value="name" ${curSort==='name'?'selected':''}>${isEn?'Name (A-Z)':'በሰው ስም (A-Z)'}</option><option value="amount_desc" ${curSort==='amount_desc'?'selected':''}>${isEn?'Amount (High → Low)':'በመጠን (ከትልቅ ወደ ትንሽ)'}</option><option value="amount_asc" ${curSort==='amount_asc'?'selected':''}>${isEn?'Amount (Low → High)':'በመጠን (ከትንሽ ወደ ትልቅ)'}</option>`;
-      const payHtml = kind === 'inventory' ? '' : `<div class="field"><label>${isEn?'Payment Status':'የክፍያ ሁኔታ'}</label><select id="tfm-pay"><option value="all" ${curPay==='all'?'selected':''}>${isEn?'All':'ሁሉም'}</option><option value="cash" ${curPay==='cash'?'selected':''}>${isEn?'Cash / Bank':'ጥሬ / ባንክ'}</option><option value="partial" ${curPay==='partial'?'selected':''}>${isEn?'Partial':'በከፊል'}</option><option value="credit" ${curPay==='credit'?'selected':''}>${isEn?'Credit':'ዱቤ'}</option></select></div>`;
+      const payHtml = kind === 'inventory' ? '' : (kind === 'oldCredits' ? `<div class="field"><label>${isEn?'Payment Status':'የክፍያ ሁኔታ'}</label><select id="tfm-pay"><option value="all" ${curPay==='all'?'selected':''}>${isEn?'All':'ሁሉም'}</option><option value="unpaid" ${curPay==='unpaid'?'selected':''}>${isEn?'Unpaid / Pending':'ቀሪ / ያልተከፈለ'}</option><option value="paid" ${curPay==='paid'?'selected':''}>${isEn?'Paid / Settled':'የተከፈለ'}</option></select></div>` : `<div class="field"><label>${isEn?'Payment Status':'የክፍያ ሁኔታ'}</label><select id="tfm-pay"><option value="all" ${curPay==='all'?'selected':''}>${isEn?'All':'ሁሉም'}</option><option value="cash" ${curPay==='cash'?'selected':''}>${isEn?'Cash / Bank':'ጥሬ / ባንክ'}</option><option value="partial" ${curPay==='partial'?'selected':''}>${isEn?'Partial':'በከፊል'}</option><option value="credit" ${curPay==='credit'?'selected':''}>${isEn?'Credit':'ዱቤ'}</option></select></div>`);
       const dateHtml = kind === 'inventory' ? '' : `<div class="field"><label>${isEn?'From Date':'ከ ቀን'}</label><input type="date" id="tfm-from" value="${esc(curFrom)}" /></div><div class="field"><label>${isEn?'To Date':'እስከ ቀን'}</label><input type="date" id="tfm-to" value="${esc(curTo)}" /></div>`;
       openModal(isEn?'🔍 Filter & Sort':'🔍 ፊልተር እና ደርድር (Filter & Sort)',
         `<div class="form-grid">
@@ -2658,7 +2685,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         window._tableDateTo[kind] = document.getElementById('tfm-to')?.value || '';
       }
       closeModal();
-      if(kind==='inventory') renderInventory(); else renderHistories();
+      if(kind==='inventory') renderInventory(); else if(kind==='oldCredits') renderOldCreditsTable(); else renderHistories();
     }
     function resetTableFilter(kind){
       window._tableGrainFilter[kind] = 'all';
@@ -2669,7 +2696,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         window._tableDateTo[kind] = '';
       }
       closeModal();
-      if(kind==='inventory') renderInventory(); else renderHistories();
+      if(kind==='inventory') renderInventory(); else if(kind==='oldCredits') renderOldCreditsTable(); else renderHistories();
     }
 
     function getFilteredSalesRows(){
