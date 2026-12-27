@@ -1,11 +1,9 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.27.76-sort-phone-csv-eth`
+Version: `2026.12.27.77-xlsx-sheets-filter-sort`
 Project ID: `sertse-grain-hub`
 
-## Updates in v76
-- Recently updated/created records now sort to the top of Sales, Purchases, and Old Credits tables automatically.
-- Search filters now match across name, grain, phone number, Ethiopian date, and ID.
-- Strict exact-match autocomplete on party name inputs immediately clears auto-filled phone numbers if the spelling changes and no longer matches an existing record.
-- Ethiopian phone number normalization (`normalizeEthPhone`) automatically formats numbers with `+251` and strips leading `0`.
-- Full Excel/CSV backup (`downloadExcel`) exports all dates in Ethiopian calendar text format (`formatEthiopianDate`) to prevent Excel `###` display errors.
+## Updates in v77
+- Replaced single-sheet CSV export with a true multi-sheet Excel (`.xlsx`) workbook via SheetJS (`8` clean tabs: `1-ግዢ`, `2-ሽያጭ`, `3-የድሮ ዱቤ` with merged cells for same name, `4-ክምችት`, `5-ዱቤዎች`, `6-ባልትና`, `7-ተመላሽ`, `8-ደላላ`). Removed raw `itemsJson`/`expensesJson` columns completely and formatted all dates in Ethiopian calendar text.
+- Replaced "Filter CSV" buttons with interactive **Filter / Sort** modal (`openTableFilterModal`) allowing filtering by grain type and sorting by recent update, name, or amount.
+- Added an **Old Credit (`የድሮ ዱቤ`)** KPI card directly on the Dashboard.
