@@ -1,4 +1,4 @@
-// App version: 2026.12.27.82-full-clean
+// App version: 2026.12.30.84-year-oc-fastlogin
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 
@@ -19,7 +19,6 @@ import {
   getFirestore,
   doc,
   collection,
-  getDoc,
   getDocs,
   onSnapshot,
   deleteDoc,
@@ -80,8 +79,6 @@ function stripMeta(row) {
   return clean;
 }
 
-let _isSigningIn = false;
-
 window.FirebaseAuthBridge = {
   async signIn(role, email, secret) {
     const cleanEmail = String(email || "").trim() || (role === "owner" ? OWNER_EMAIL : "");
@@ -89,12 +86,10 @@ window.FirebaseAuthBridge = {
       return { ok: false, error: "ኢሜይል ያስገቡ" };
     }
     try {
-      _isSigningIn = true;
-      try { sessionStorage.setItem(SESSION_FLAG_KEY, "1"); } catch {}
       await _persistenceReady;
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, secret);
-      _isSigningIn = false;
       const isOwner = (cred.user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+      try { sessionStorage.setItem(SESSION_FLAG_KEY, "1"); } catch {}
       return {
         ok: true,
         role: isOwner ? "owner" : "assistant",
@@ -102,8 +97,6 @@ window.FirebaseAuthBridge = {
         uid: cred.user.uid
       };
     } catch (err) {
-      _isSigningIn = false;
-      try { sessionStorage.removeItem(SESSION_FLAG_KEY); } catch {}
       return { ok: false, error: err?.code || err?.message || "Firebase Auth login failed" };
     }
   },
@@ -357,8 +350,8 @@ onAuthStateChanged(auth, async (user) => {
   try { hasSessionFlag = sessionStorage.getItem(SESSION_FLAG_KEY) === "1"; } catch {}
 
   // Require explicit login on fresh open or after logout; stay logged in on refresh within the same authenticated session
-  if (!user || (!hasSessionFlag && !_isSigningIn)) {
-    if (user && !hasSessionFlag && !_isSigningIn) {
+  if (!user || !hasSessionFlag) {
+    if (user && !hasSessionFlag) {
       try { await signOut(auth); } catch {}
     }
     window.isOwnerLoggedIn = false;
@@ -375,15 +368,6 @@ onAuthStateChanged(auth, async (user) => {
   window.isOwnerLoggedIn = isOwner;
   if (typeof window.hideLoginGate === "function") window.hideLoginGate();
   if (typeof window.updateRoleUI === "function") window.updateRoleUI();
-
-  // Load saved app metadata (custom banks, saved old-credit grain names, categories) in parallel
-  if (isOwner) {
-    getDoc(doc(db, "hub_meta", "app_settings")).then((metaSnap) => {
-      if (metaSnap.exists() && typeof window.applyFirebaseMeta === "function") {
-        window.applyFirebaseMeta(stripMeta(metaSnap.data()));
-      }
-    }).catch(() => {});
-  }
 
   // Single fast parallel real-time subscription (no redundant pullSnapshot)
   _remoteUnsub = window.FirebaseSyncBridge.subscribeAll((col, rows) => {
