@@ -1,19 +1,13 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.27.82-full-clean`
+Version: `2026.12.30.83-oldcredit-login-fix`
 Project ID: `sertse-grain-hub`
 
-## Updates in v82
-- **Session & Refresh Behavior Fixed:**
-  - Uses Firebase `browserSessionPersistence` + tab session guard: requires password on fresh open or after logout, and stays logged in on page refresh once authenticated.
-- **Database Read Speed Boosted:**
-  - Eliminated duplicate `pullSnapshot()` + `subscribeAll()` double-reads on login.
-  - Non-owner accounts skip subscribing to restricted `logs`/`assistants` collections.
-  - Debounced snapshot rendering to 25ms and lazy-rendered only the active view.
-- **4-Digit PIN System Completely Removed:**
-  - Removed all PIN state, buttons, modals, and client-side reset code fallbacks; password updates use real Firebase Auth.
-- **Broker Profit/Loss Chart Fixed:**
-  - Fixed date range filtering across active lots and archived cycles (`7d`, `30d`, `1y`, `all`, `custom`).
-  - Added Y-axis gridlines, zero baseline, value labels directly on bars, and date-range indicator badge.
-- **Code & CSS Cleanup:**
-  - Deduplicated CSS rules (`.table-wrap`, `.btn`, `.btn:active`) and removed unused functions.
+## Updates in v83
+- **Fixed First-Attempt Login Bug (`firebase.js`):**
+  - Resolved the race condition where `onAuthStateChanged` fired before `sessionStorage` was set during `signInWithEmailAndPassword`, which previously cleared the password on the first try. Login now succeeds immediately on the first valid attempt.
+  - Loads saved metadata (`hub_meta/app_settings`) on owner login so custom banks and saved Old Credit grain names persist across reloads and devices.
+- **Upgraded Old Credits (`የድሮ ዱቤ`):**
+  - **Prior / Opening Balance (`ማይነስ`):** Added a dedicated `የድሮ ቀሪ ሂሳብ / ማይነስ (ብር)` field for recording unitemized prior balances (standalone or combined with grain items).
+  - **Multiple Partial Payments with Ethiopian Date & Bank Selector:** Both the Old Credit form and the `💵 ክፈል` modal support multiple installment payments with Ethiopian calendar dates, amount (ETB), full Ethiopian banks list + Cash + custom bank creation (`➕ አዲስ ባንክ ጨምር...`), and payment history table.
+  - **Auto-Saved Reusable Grain Names:** Custom grain names typed in Old Credits (e.g. `ባቄላ`) are automatically saved and appear directly in the dropdown for future Old Credit entries.

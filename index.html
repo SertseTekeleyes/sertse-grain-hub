@@ -610,7 +610,7 @@
   <script>
 const STORAGE_KEY = 'grain_trade_hub_v3';
     const LANG_KEY = 'grain_app_lang';
-    const DEFAULT_ETH_BANKS = ['CBE (የኢትዮጵያ ንግድ ባንክ)','Awash Bank (አዋሽ ባንክ)','Dashen Bank (ዳሽን ባንክ)','Abyssinia Bank (ባንክ ኦፍ አቢሲንያ)','Wegagen Bank (ወጋገን ባንክ)','Hibret Bank (ሕብረት ባንክ)','Cooperative Bank of Oromia (ኦሮሚያ ኅብረት ሥራ ባንክ)','Nib International Bank (ንብ ዓለም አቀፍ ባንክ)','Zemen Bank (ዘመን ባንክ)','Berhan Bank (ብርሃን ባንክ)','Abay Bank (አባይ ባንክ)','Addis International Bank (አዲስ ዓለም አቀፍ ባንክ)','Enat Bank (እናት ባንክ)','Bunna Bank (ቡና ባንክ)','Siinqee Bank (ሲንቄ ባንክ)','Tsehay Bank (ፀሐይ ባንክ)','Telebirr / Ethio Telecom'];
+    const DEFAULT_ETH_BANKS = ['CBE (የኢትዮጵያ ንግድ ባንክ)','ጥሬ ገንዘብ (Cash)','Telebirr (ቴሌብር)','CBE Birr (ሲቢኢ ብር)','Awash Bank (አዋሽ ባንክ)','Dashen Bank (ዳሽን ባንክ)','Abyssinia Bank (ባንክ ኦፍ አቢሲንያ)','Wegagen Bank (ወጋገን ባንክ)','Hibret Bank (ሕብረት ባንክ)','Cooperative Bank of Oromia (ኦሮሚያ ኅብረት ሥራ ባንክ)','Oromia Bank (ኦሮሚያ ባንክ)','Nib International Bank (ንብ ዓለም አቀፍ ባንክ)','Zemen Bank (ዘመን ባንክ)','Berhan Bank (ብርሃን ባንክ)','Abay Bank (አባይ ባንክ)','Addis International Bank (አዲስ ዓለም አቀፍ ባንክ)','Enat Bank (እናት ባንክ)','Bunna Bank (ቡና ባንክ)','Lion International Bank (አንበሳ ባንክ)','Amhara Bank (አማራ ባንክ)','Siinqee Bank (ሲንቄ ባንክ)','Tsehay Bank (ፀሐይ ባንክ)','Global Bank Ethiopia (ግሎባል ባንክ)','Hijra Bank (ሂጅራ ባንክ)','ZamZam Bank (ዘምዘም ባንክ)','Goh Betoch Bank (ጎህ ቤቶች ባንክ)','Ahadu Bank (አሀዱ ባንክ)','Gadaa Bank (ገዳ ባንክ)'];
     const ETH_MONTHS_AM = ['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜ'];
     const I18N = {
       am: { appTitle:'ሰርፀ የእህል ንግድ ማዕከል', appSub:'ሽያጭ፣ ግዢ፣ ባልትና፣ ክምችት፣ ዱቤ እና ደላላ ሂሳብ', reportsBtn:'ሪፖርት', backupBtn:'ባክአፕ', syncBtn:'ማመሳሰል', navDashboard:'ዳሽቦርድ', navPos:'ሽያጭ', navPurchases:'ግዢ', navReturns:'ተመላሽ', navBaltina:'ባልትና', navInventory:'ክምችት', navCredits:'ዱቤዎች', navBrokers:'ደላላ', navLogs:'መዝገብ', navSettings:'ቅንብሮች', navMore:'ተጨማሪ', kpiSales:'ጠቅላላ ሽያጭ', kpiPurchases:'ጠቅላላ ግዢ', kpiRealizedPL:'የተረጋገጠ ትርፍ / ኪሳራ', realizedOnlyNote:'ከሽያጮች ብቻ', kpiBrokerPL:'🤝 ከደላላ የተገኘ ትርፍ/ኪሳራ', kpiCustCredit:'የደንበኞች ዱቤ', kpiOldCredit:'🕰️ የድሮ ዱቤ', lblOcTotal:'አጠቃላይ', lblOcPaid:'የተከፈለ', lblOcUnpaid:'ያልተከፈለ', kpiSuppCredit:'የግዢ ዱቤ (አቅራቢ)', salesPurChartTitle:'የግዢ እና የሽያጭ ግራፍ', salesPurChartSub:'የቀጥታ ሽያጭ እና ግዢ መጠን (በብር)', donutTitle:'የዱቤ ተጋላጭነት', donutSub:'የደንበኞች ዱቤ እና የግዢ ዱቤ ንጽጽር', brokerPlChartTitle:'የደላላ ትርፍ / ኪሳራ በእያንዳንዱ ደላላ', brokerPlChartSub:'ከሽያጭ ተለይቶ፣ ከየትኛው ደላላ ምን ያህል ትርፍ/ኪሳራ እንደተገኘ', recentSalesTitle:'የቅርብ ጊዜ ሽያጮች', posTitle:'አዲስ ሽያጭ መመዝገቢያ (POS)', colDate:'ቀን', colGrain:'እህል', lblUnit:'መለኪያ', unitQuintal:'ኩንታል (100 ኪ.ግ)', unitKg:'ኪሎ ግራም (ኪ.ግ)', lblQty:'ብዛት', lblSellPriceQ:'የመሸጫ ዋጋ / ኩ', lblPayType:'የክፍያ ሁኔታ', payCash:'ጥሬ ገንዘብ / ባንክ', payPartial:'በከፊል ክፍያ', payCredit:'ሙሉ ዱቤ', lblPaidNow:'አሁን የተከፈለ', lblCustomerOpt:'የደንበኛ ስም (አማራጭ)', lblPhoneOpt:'ስልክ (አማራጭ)', saveSaleBtn:'ሽያጭ አስቀምጥ', salesHistoryTitle:'የሽያጭ ታሪክ', purTitle:'ግዢ / ክምችት ማሟያ', addCategoryBtn:'ምድብ ጨምር', savePurBtn:'ግዢ አስቀምጥ', brokersTitle:'የደላላ ሂሳብ መቆጣጠሪያ', brokersSub:'እያንዳንዱ ደላላ በራሱ ታብ፣ ሁለት ቴብሎች (የእቃ ማጣጣሚያ እና የዲፖዚት ሪኮርድ) እና ከታች የተወራረደ ታሪክ ካርድ አለው።', addBrokerBtn:'አዲስ ደላላ', noteImportBtn:'ማስታወሻ አስገባ', confirmDeleteTitle:'ማረጋገጫ', confirmDeleteBtn:'አረጋግጥ', walkinName:'ተራ ደንበኛ'
@@ -773,7 +773,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
 
     function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('show'),2600);}
 
-    function defaultState(){return{assistantPrefs:{name:'ረዳት',defaultUnit:'quintal'},assistants:[],firebaseProjectId:'',syncEndpoint:'/api/grain-state',pendingSync:null,syncQueue:[],deletedIds:{},banks:[...DEFAULT_ETH_BANKS],categories:[{id:'teff',nameAm:'ጤፍ',nameEn:'Teff'},{id:'wheat',nameAm:'ስንዴ',nameEn:'Wheat'},{id:'maize',nameAm:'በቆሎ',nameEn:'Maize'},{id:'pulses',nameAm:'ጥራጥሬ',nameEn:'Pulses'}],grains:[],baltinaBatches:[],returns:[],sales:[],purchases:[],customerCredits:[],supplierCredits:[],oldCredits:[],brokers:[],logs:[],lastBackupAt:null};}
+    function defaultState(){return{assistantPrefs:{name:'ረዳት',defaultUnit:'quintal'},assistants:[],firebaseProjectId:'',syncEndpoint:'/api/grain-state',pendingSync:null,syncQueue:[],deletedIds:{},banks:[...DEFAULT_ETH_BANKS],oldCreditGrainNames:[],categories:[{id:'teff',nameAm:'ጤፍ',nameEn:'Teff'},{id:'wheat',nameAm:'ስንዴ',nameEn:'Wheat'},{id:'maize',nameAm:'በቆሎ',nameEn:'Maize'},{id:'pulses',nameAm:'ጥራጥሬ',nameEn:'Pulses'}],grains:[],baltinaBatches:[],returns:[],sales:[],purchases:[],customerCredits:[],supplierCredits:[],oldCredits:[],brokers:[],logs:[],lastBackupAt:null};}
     function loadState(){try{localStorage.removeItem(STORAGE_KEY);}catch{}return defaultState();}
     let state=loadState();
 
@@ -1159,7 +1159,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     }
 
     function queueMetaSync(reason){
-      enqueueSyncOp({ type:'meta_sync', txId:`meta-${Date.now()}`, reason: reason||'settings_update', payload:{ assistantPrefs:state.assistantPrefs, banks:state.banks, categories:state.categories } });
+      enqueueSyncOp({ type:'meta_sync', txId:`meta-${Date.now()}`, reason: reason||'settings_update', payload:{ assistantPrefs:state.assistantPrefs, banks:state.banks, categories:state.categories, oldCreditGrainNames:state.oldCreditGrainNames||[] } });
     }
     function syncGrainById(grainId, deferFlush){
       if (!grainId) return;
@@ -1192,6 +1192,24 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const delMap = ensureDeletedIds()[col] || {};
       state[col] = remoteRows.filter(r => r && r.id && !delMap[String(r.id)]);
     }
+    window.applyFirebaseMeta = function(meta){
+      if (!meta || typeof meta !== 'object') return;
+      if (Array.isArray(meta.banks) && meta.banks.length) {
+        const merged = [...meta.banks];
+        DEFAULT_ETH_BANKS.forEach(b => { if (!merged.includes(b)) merged.push(b); });
+        state.banks = merged;
+      }
+      if (Array.isArray(meta.oldCreditGrainNames)) {
+        const set = new Set([...(state.oldCreditGrainNames || []), ...meta.oldCreditGrainNames].map(x => String(x || '').trim()).filter(Boolean));
+        state.oldCreditGrainNames = Array.from(set);
+      }
+      if (Array.isArray(meta.categories) && meta.categories.length) {
+        state.categories = meta.categories;
+      }
+      if (meta.assistantPrefs && typeof meta.assistantPrefs === 'object') {
+        state.assistantPrefs = { ...state.assistantPrefs, ...meta.assistantPrefs };
+      }
+    };
     window.applyFirebaseSnapshot = function(data){
       if (!data || typeof data !== 'object') return;
       HUB_COLS.forEach(col => { if (Array.isArray(data[col])) mergeRemoteCollection(col, data[col]); });
@@ -1235,7 +1253,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
 
     function renderBankSelectOptions(selectedBank){const banks=state.banks||DEFAULT_ETH_BANKS;const isKnown=banks.includes(selectedBank);return{html:banks.map(b=>`<option value="${esc(b)}" ${b===selectedBank?'selected':''}>${esc(b)}</option>`).join('')+`<option value="__CUSTOM__" ${!isKnown&&selectedBank?'selected':''}>➕ አዲስ ባንክ ጨምር...</option>`,isCustom:!isKnown&&!!selectedBank};}
     function onDepositBankSelectChange(sId,wId,iId){const sel=document.getElementById(sId),wrap=document.getElementById(wId),inp=document.getElementById(iId);if(!sel||!wrap)return;const c=sel.value==='__CUSTOM__';wrap.style.display=c?'':'none';if(c&&inp)inp.focus();}
-    function resolveBankSelection(sId,iId){const v=document.getElementById(sId)?.value||'';if(v!=='__CUSTOM__')return v;const c=(document.getElementById(iId)?.value||'').trim();if(!c)return '';if(!state.banks.includes(c))state.banks.unshift(c);return c;}
+    function resolveBankSelection(sId,iId){const v=document.getElementById(sId)?.value||'';if(v!=='__CUSTOM__')return v;const c=(document.getElementById(iId)?.value||'').trim();if(!c)return '';if(!state.banks.includes(c)){state.banks.unshift(c);queueMetaSync('banks');}return c;}
 
     const GRAIN_EN_SUGGESTIONS = {
       'ባቄላ': ['Fava Beans', 'Broad Beans', 'Horse Beans', 'Field Beans'],
@@ -1893,21 +1911,72 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function renderCreditsHub(){const q=(document.getElementById('credit-search')?.value||'').trim().toLowerCase();const custRem=state.customerCredits.reduce((s,a)=>s+creditAccountRemaining(a),0),suppRem=state.supplierCredits.reduce((s,a)=>s+creditAccountRemaining(a),0);document.getElementById('cred-kpi-cust').textContent=fmtETB(custRem);document.getElementById('cred-kpi-supp').textContent=fmtETB(suppRem);document.getElementById('cred-kpi-net').textContent=fmtETB(custRem-suppRem);const list=[...(creditFilter==='supplier'?[]:state.customerCredits.map(a=>({kind:'customer',label:'ደንበኛ',a}))),...(creditFilter==='customer'?[]:state.supplierCredits.map(a=>({kind:'supplier',label:'አቅራቢ',a})))].filter(x=>!q||x.a.name.toLowerCase().includes(q));document.getElementById('credits-tbody').innerHTML=list.map(({kind,label,a})=>{const tot=creditAccountTotal(a),rem=creditAccountRemaining(a);return `<tr><td>${label}</td><td><b>${esc(a.name)}</b></td><td>${(a.items||[]).length}</td><td>${fmtETB(tot)}</td><td>${fmtETB(a.paid)}</td><td><b>${fmtETB(rem)}</b></td><td><span class="badge ${rem<=0.01?'b-ok':'b-danger'}">${localizeStatusLabel(rem<=0.01)}</span></td><td style="white-space:nowrap;">${renderOwnerActions(`openEditCreditModal('${kind}','${a.id}')`,`deleteCreditAccount('${kind}','${a.id}')`)}</td></tr>`;}).join('')||'<tr><td colspan="8">--</td></tr>';renderOldCreditsTable();}
 
     let oldCreditDraftItems = [];
+    let oldCreditDraftPayments = [];
     let editingOldCreditId = null;
 
+    function oldCreditOpeningBalance(r){
+      return Math.max(0, Math.abs(Number(r?.openingBalance || 0)));
+    }
+    function oldCreditItemsSum(r){
+      return (r?.items || []).reduce((ss, it) => ss + Number(it.lineTotal ?? (Number(it.qtyQ || 0) * Number(it.priceQ || 0)) ?? 0), 0);
+    }
+    function oldCreditTotal(r){
+      const openBal = oldCreditOpeningBalance(r);
+      const itemsSum = oldCreditItemsSum(r);
+      if (openBal > 0 || itemsSum > 0) return Number((openBal + itemsSum).toFixed(2));
+      return Math.max(0, Number(r?.total || 0));
+    }
+    function oldCreditPaid(r){
+      if (Array.isArray(r?.payments) && r.payments.length > 0) {
+        return Number(r.payments.reduce((s, p) => s + Math.max(0, Number(p.amount || 0)), 0).toFixed(2));
+      }
+      return Math.max(0, Number(r?.paid || 0));
+    }
+    function oldCreditRemaining(r){
+      return Math.max(0, Number((oldCreditTotal(r) - oldCreditPaid(r)).toFixed(2)));
+    }
+
+    function collectAllOldCreditGrainNames(){
+      const map = new Map();
+      const add = (raw) => {
+        const clean = String(raw || '').trim();
+        if (!clean || clean === 'እህል' || clean === '--') return;
+        const k = clean.toLowerCase();
+        if (!map.has(k)) map.set(k, clean);
+      };
+      (state.grains || []).forEach(g => add(g.name));
+      (state.oldCreditGrainNames || []).forEach(n => add(n));
+      (state.oldCredits || []).forEach(r => (r.items || []).forEach(it => add(it.grainName)));
+      (oldCreditDraftItems || []).forEach(it => add(it.grainName));
+      return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+    }
+    function rememberOldCreditGrainName(name){
+      const clean = String(name || '').trim();
+      if (!clean || clean === 'እህል' || clean === '--') return false;
+      state.oldCreditGrainNames = Array.isArray(state.oldCreditGrainNames) ? state.oldCreditGrainNames : [];
+      const exists = state.oldCreditGrainNames.some(x => String(x || '').trim().toLowerCase() === clean.toLowerCase());
+      if (!exists) {
+        state.oldCreditGrainNames.unshift(clean);
+        return true;
+      }
+      return false;
+    }
+
     function buildOldCreditGrainOptions(selectedName){
-      const grains = (state.grains || []).map(g => g.name).filter(Boolean);
-      const isKnown = !selectedName || grains.includes(selectedName);
+      const grains = collectAllOldCreditGrainNames();
+      const cleanSel = String(selectedName || '').trim();
+      const isKnown = !cleanSel || grains.some(n => n.toLowerCase() === cleanSel.toLowerCase());
       let opts = `<option value="">— እህል ይምረጡ —</option>`;
-      opts += grains.map(n => `<option value="${esc(n)}" ${n===selectedName?'selected':''}>${esc(n)}</option>`).join('');
+      opts += grains.map(n => `<option value="${esc(n)}" ${n.toLowerCase()===cleanSel.toLowerCase()?'selected':''}>${esc(n)}</option>`).join('');
       opts += `<option value="__CUSTOM__" ${!isKnown?'selected':''}>➕ ሌላ እህል ጻፍ...</option>`;
       return { html: opts, isCustom: !isKnown };
     }
+
     function renderOldCreditDraftRows(){
       const wrap = document.getElementById('oc-items-wrap');
       if (!wrap) return;
       if (!oldCreditDraftItems.length) {
-        wrap.innerHTML = '<div class="card-sub">ምንም እህል አልተጨመረም — ከላይ «+ እህል ጨምር» ይጫኑ።</div>';
+        wrap.innerHTML = '<div class="card-sub">ምንም የእህል ዝርዝር አልተጨመረም — የድሮ ቀሪ ሂሳብ (ማይነስ) ብቻ ማስቀመጥ ወይም «+ እህል ጨምር» መጫን ይችላሉ።</div>';
         recalcOldCreditTotals();
         return;
       }
@@ -1925,8 +1994,8 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
               <select id="oc-item-gsel-${idx}" onchange="onOldCreditItemGrainSelect(${idx})">${gOpt.html}</select>
             </div>
             <div class="field" id="oc-item-gcust-wrap-${idx}" style="display:${gOpt.isCustom?'':'none'};">
-              <label>የእህል ስም</label>
-              <input id="oc-item-gcust-${idx}" value="${gOpt.isCustom?esc(it.grainName||''):''}" placeholder="ለምሳሌ ነጭ ጤፍ" oninput="onOldCreditItemFieldChange(${idx})" />
+              <label>አዲስ የእህል ስም (ራሱ ይቀመጣል)</label>
+              <input id="oc-item-gcust-${idx}" value="${gOpt.isCustom?esc(it.grainName||''):''}" placeholder="ለምሳሌ ባቄላ፣ ነጭ ጤፍ" oninput="onOldCreditItemFieldChange(${idx})" />
             </div>
             <div class="field">
               <label>ብዛት (ኩ)</label>
@@ -1945,6 +2014,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       }).join('');
       recalcOldCreditTotals();
     }
+
     function syncOldCreditDraftFromDom(){
       oldCreditDraftItems = oldCreditDraftItems.map((it, idx) => {
         const gSel = document.getElementById(`oc-item-gsel-${idx}`)?.value ?? it.grainName ?? '';
@@ -1952,9 +2022,85 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         const grainName = gSel === '__CUSTOM__' ? gCust : gSel;
         const qtyQ = Math.max(0, Number(document.getElementById(`oc-item-qty-${idx}`)?.value || 0));
         const priceQ = Math.max(0, Number(document.getElementById(`oc-item-price-${idx}`)?.value || 0));
-        return { grainName, qtyQ, priceQ, lineTotal: Number((qtyQ * priceQ).toFixed(2)) };
+        return { date: it.date || '', grainName, qtyQ, priceQ, lineTotal: Number((qtyQ * priceQ).toFixed(2)) };
       });
     }
+
+    function syncOldCreditPaymentsFromDom(){
+      oldCreditDraftPayments = oldCreditDraftPayments.map((p, idx) => {
+        const date = readEthDatePicker(`oc-pay-date-${idx}`, p.date || todayISO());
+        const bSel = document.getElementById(`oc-pay-bank-${idx}`)?.value ?? p.bank ?? '';
+        const bCust = (document.getElementById(`oc-pay-cbank-${idx}`)?.value ?? '').trim();
+        const bank = bSel === '__CUSTOM__' ? bCust : bSel;
+        const amount = Math.max(0, Number(document.getElementById(`oc-pay-amt-${idx}`)?.value || 0));
+        const ref = (document.getElementById(`oc-pay-ref-${idx}`)?.value ?? p.ref ?? '').trim();
+        return { id: p.id || ('ocp-' + Date.now().toString().slice(-4) + '-' + idx), date, bank: bank || 'CBE (የኢትዮጵያ ንግድ ባንክ)', amount, ref };
+      });
+    }
+
+    function renderOldCreditPaymentsRows(){
+      const wrap = document.getElementById('oc-payments-wrap');
+      if (!wrap) return;
+      if (!oldCreditDraftPayments.length) {
+        wrap.innerHTML = '<div class="card-sub">ገና የተመዘገበ ክፍያ የለም — ገንዘብ ሲከፍሉ «+ ክፍያ ጨምር» ይጫኑ።</div>';
+        recalcOldCreditTotals();
+        return;
+      }
+      wrap.innerHTML = oldCreditDraftPayments.map((p, idx) => {
+        const bankOpts = renderBankSelectOptions(p.bank || (state.banks && state.banks[0]) || 'CBE (የኢትዮጵያ ንግድ ባንክ)');
+        return `<div class="preview-box" style="margin-top:8px;padding:10px;background:var(--surface);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="badge b-ok">💵 ክፍያ #${idx+1}</span>
+            <button type="button" class="btn btn-sm btn-danger" onclick="removeOldCreditPaymentRow(${idx})">✕ አስወግድ</button>
+          </div>
+          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">
+            <div class="field"><label>የክፍያ ቀን (ኢትዮጵያ)</label><div id="oc-pay-dp-${idx}"></div></div>
+            <div class="field">
+              <label>ባንክ / የክፍያ መንገድ</label>
+              <select id="oc-pay-bank-${idx}" onchange="onDepositBankSelectChange('oc-pay-bank-${idx}','oc-pay-cbank-wrap-${idx}','oc-pay-cbank-${idx}');onOldCreditPaymentChange()">${bankOpts.html}</select>
+            </div>
+            <div class="field" id="oc-pay-cbank-wrap-${idx}" style="display:${bankOpts.isCustom?'':'none'};">
+              <label>አዲስ የባንክ ስም</label>
+              <input id="oc-pay-cbank-${idx}" value="${bankOpts.isCustom?esc(p.bank||''):''}" placeholder="አዲስ ባንክ ጻፍ..." oninput="onOldCreditPaymentChange()" />
+            </div>
+            <div class="field">
+              <label>የተከፈለ መጠን (ብር)</label>
+              <input type="number" id="oc-pay-amt-${idx}" step="0.01" min="0" value="${Number(p.amount||0)>0?Number(p.amount):''}" placeholder="ለምሳሌ 50000" oninput="onOldCreditPaymentChange()" />
+            </div>
+            <div class="field">
+              <label>ማጣቀሻ / FT (አማራጭ)</label>
+              <input id="oc-pay-ref-${idx}" value="${esc(p.ref||'')}" placeholder="FT / ማስታወሻ..." oninput="onOldCreditPaymentChange()" />
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      oldCreditDraftPayments.forEach((p, idx) => {
+        mountEthDatePicker(`oc-pay-dp-${idx}`, `oc-pay-date-${idx}`, p.date || todayISO());
+      });
+      recalcOldCreditTotals();
+    }
+
+    function addOldCreditPaymentRow(){
+      syncOldCreditPaymentsFromDom();
+      oldCreditDraftPayments.push({
+        id: 'ocp-' + Date.now().toString().slice(-5),
+        date: todayISO(),
+        bank: (state.banks && state.banks[0]) || 'CBE (የኢትዮጵያ ንግድ ባንክ)',
+        amount: 0,
+        ref: ''
+      });
+      renderOldCreditPaymentsRows();
+    }
+    function removeOldCreditPaymentRow(idx){
+      syncOldCreditPaymentsFromDom();
+      oldCreditDraftPayments.splice(idx, 1);
+      renderOldCreditPaymentsRows();
+    }
+    function onOldCreditPaymentChange(){
+      syncOldCreditPaymentsFromDom();
+      recalcOldCreditTotals();
+    }
+
     function onOldCreditItemGrainSelect(idx){
       const sel = document.getElementById(`oc-item-gsel-${idx}`)?.value || '';
       const wrap = document.getElementById(`oc-item-gcust-wrap-${idx}`);
@@ -1980,27 +2126,58 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       refreshSuggestionLists();renderOldCreditDraftRows();
     }
     function recalcOldCreditTotals(){
-      const grand = oldCreditDraftItems.reduce((s, it) => s + Number(it.lineTotal || 0), 0);
-      const paid = Math.max(0, Number(document.getElementById('oc-paid')?.value || 0));
+      const openingBal = Math.max(0, Math.abs(Number(document.getElementById('oc-opening-bal')?.value || 0)));
+      const itemsSum = oldCreditDraftItems.reduce((s, it) => s + Number(it.lineTotal || 0), 0);
+      const grand = openingBal + itemsSum;
+      const paid = oldCreditDraftPayments.reduce((s, p) => s + Math.max(0, Number(p.amount || 0)), 0);
       const rem = Math.max(0, grand - paid);
+      const openBadge = document.getElementById('oc-opening-minus-badge');
+      if (openBadge) {
+        openBadge.style.display = openingBal > 0 ? '' : 'none';
+        openBadge.textContent = `ማይነስ: -${fmtETB(openingBal)}`;
+      }
       const sumEl = document.getElementById('oc-summary-box');
       if (sumEl) {
-        sumEl.innerHTML = `<div class="preview-row"><span>ጠቅላላ ዋጋ</span><b>${fmtETB(grand)}</b></div>
-          <div class="preview-row"><span>የተከፈለ</span><b style="color:var(--ok);">${fmtETB(paid)}</b></div>
-          <div class="preview-row" style="border-top:1px dashed var(--line);padding-top:6px;"><span><b>ቀሪ ያልተከፈለ</b></span><b style="color:${rem>0.01?'var(--danger)':'var(--ok)'};font-size:1rem;">${fmtETB(rem)}</b></div>`;
+        sumEl.innerHTML = `${openingBal > 0 ? `<div class="preview-row"><span>የድሮ ቀሪ ሂሳብ (ማይነስ)</span><b style="color:var(--danger);">-${fmtETB(openingBal)}</b></div>` : ''}
+          ${itemsSum > 0 ? `<div class="preview-row"><span>የእህል ዝርዝር ድምር</span><b>${fmtETB(itemsSum)}</b></div>` : ''}
+          <div class="preview-row"><span>ጠቅላላ ሂሳብ</span><b>${fmtETB(grand)}</b></div>
+          <div class="preview-row"><span>ጠቅላላ የተከፈለ (${oldCreditDraftPayments.filter(p=>p.amount>0).length} ክፍያ)</span><b style="color:var(--ok);">${fmtETB(paid)}</b></div>
+          <div class="preview-row" style="border-top:1px dashed var(--line);padding-top:6px;"><span><b>ቀሪ ያልተከፈለ</b></span><b style="color:${rem>0.01?'var(--danger)':'var(--ok)'};font-size:1rem;">${rem>0.01?'-'+fmtETB(rem):fmtETB(0)}</b></div>`;
       }
     }
+
     function openOldCreditModal(editId){
       editingOldCreditId = editId || null;
       const existing = editId ? (state.oldCredits || []).find(x => String(x.id) === String(editId)) : null;
       oldCreditDraftItems = existing && Array.isArray(existing.items) && existing.items.length
         ? existing.items.map(it => ({
+            date: it.date || existing.date || todayISO(),
             grainName: it.grainName || '',
             qtyQ: Number(it.qtyQ ?? (Number(it.qtyKg || 0) / 100) ?? 0),
             priceQ: Number(it.priceQ || 0),
             lineTotal: Number(it.lineTotal ?? (Number(it.qtyQ || 0) * Number(it.priceQ || 0)) ?? 0)
           }))
-        : [{ grainName: '', qtyQ: 0, priceQ: 0, lineTotal: 0 }];
+        : [];
+      if (existing && Array.isArray(existing.payments) && existing.payments.length) {
+        oldCreditDraftPayments = existing.payments.map((p, idx) => ({
+          id: p.id || ('ocp-' + idx),
+          date: p.date || existing.date || todayISO(),
+          bank: p.bank || 'ጥሬ ገንዘብ (Cash)',
+          amount: Number(p.amount || 0),
+          ref: p.ref || ''
+        }));
+      } else if (existing && Number(existing.paid || 0) > 0) {
+        oldCreditDraftPayments = [{
+          id: 'ocp-legacy',
+          date: existing.date || todayISO(),
+          bank: 'ጥሬ ገንዘብ (Cash)',
+          amount: Number(existing.paid || 0),
+          ref: ''
+        }];
+      } else {
+        oldCreditDraftPayments = [];
+      }
+      const openVal = existing ? oldCreditOpeningBalance(existing) : 0;
       const title = existing ? `✏️ የድሮ ዱቤ አርም — ${existing.name}` : '🕰️ የድሮ ዱቤ';
       openModal(title,
         `<div class="card-sub" style="margin-bottom:10px;"><b>የድሮ ዱቤ</b> ለብቻው ይቀመጣል፤ ክምችትን (Inventory)፣ ሽያጭን እና ግዢን አይነካም።</div>
@@ -2014,118 +2191,204 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
               <option value="">${currentLang==='en'?'-- Quick pick from existing names --':'-- ከነበሩት ስሞች በፍጥነት ምረጥ --'}</option>
             </select>
           </div>
-          <div class="field"><label>ስልክ (አማራጭ)</label><input type="tel" id="oc-phone" value="${esc(existing?.phone||'')}" placeholder="09..." /></div>
-          <div class="field"><label>አጠቃላይ የተከፈለ (ብር)</label><input type="number" id="oc-paid" step="0.01" min="0" value="${Number(existing?.paid||0)>0?Number(existing.paid):0}" oninput="recalcOldCreditTotals()" /></div>
+          <div class="field"><label>ስልክ (አማራጭ)</label><input type="tel" id="oc-phone" value="${esc(existing?.phone||'')}" placeholder="+251 9..." /></div>
+          <div class="field">
+            <label>የድሮ ቀሪ ሂሳብ / ማይነስ (ብር)</label>
+            <input type="number" id="oc-opening-bal" step="0.01" min="0" value="${openVal>0?openVal:''}" placeholder="ለምሳሌ 120000 (ያልተዘረዘረ ቀሪ)" oninput="recalcOldCreditTotals()" />
+            <span id="oc-opening-minus-badge" class="badge b-danger" style="display:${openVal>0?'':'none'};margin-top:4px;">ማይነስ: -${fmtETB(openVal)}</span>
+          </div>
           <div class="field"><label>ማስታወሻ (አማራጭ)</label><input id="oc-note" value="${esc(existing?.note||'')}" placeholder="ተጨማሪ ማስታወሻ..." /></div>
         </div>
         <div class="section-gap">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-            <b>የእህል ዝርዝር</b>
+            <b>🌾 የእህል ዝርዝር (አማራጭ)</b>
             <button type="button" class="btn btn-sm btn-soft" onclick="addOldCreditItemRow()">+ እህል ጨምር</button>
           </div>
           <div id="oc-items-wrap"></div>
+        </div>
+        <div class="section-gap">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <b>🏦 የክፍያ ዝርዝር (በባንክ / በቀን)</b>
+            <button type="button" class="btn btn-sm btn-soft" onclick="addOldCreditPaymentRow()">+ ክፍያ ጨምር</button>
+          </div>
+          <div id="oc-payments-wrap"></div>
         </div>
         <div id="oc-summary-box" class="preview-box"></div>`,
         `<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveOldCredit()">💾 የድሮ ዱቤ አስቀምጥ</button>`
       );
       mountEthDatePicker('oc-date-picker', 'oc-date', existing?.date || todayISO());
-      refreshSuggestionLists();renderOldCreditDraftRows();
+      refreshSuggestionLists();
+      renderOldCreditDraftRows();
+      renderOldCreditPaymentsRows();
+      bindEthPhoneInputs();
     }
+
     function saveOldCredit(){
       syncOldCreditDraftFromDom();
+      syncOldCreditPaymentsFromDom();
       const kind = document.getElementById('oc-kind')?.value || 'customer';
       const date = readEthDatePicker('oc-date', todayISO());
       const name = (document.getElementById('oc-name')?.value || '').trim();
-      const phone = (document.getElementById('oc-phone')?.value || '').trim();
+      const phone = normalizeEthPhone((document.getElementById('oc-phone')?.value || '').trim());
       const note = (document.getElementById('oc-note')?.value || '').trim();
-      const paid = Math.max(0, Number(document.getElementById('oc-paid')?.value || 0));
+      const openingBalance = Math.max(0, Math.abs(Number(document.getElementById('oc-opening-bal')?.value || 0)));
       if (!name) { toast('እባክዎ ስም ያስገቡ'); return; }
+
+      let grainMetaChanged = false;
       const cleanItems = oldCreditDraftItems
-        .map(it => ({
-          grainName: String(it.grainName || '').trim() || 'እህል',
-          qtyQ: Math.max(0, Number(it.qtyQ || 0)),
-          qtyKg: Math.max(0, Number(it.qtyQ || 0)) * 100,
-          priceQ: Math.max(0, Number(it.priceQ || 0)),
-          lineTotal: Number((Math.max(0, Number(it.qtyQ || 0)) * Math.max(0, Number(it.priceQ || 0))).toFixed(2))
-        }))
+        .map(it => {
+          const gn = String(it.grainName || '').trim();
+          if (gn && rememberOldCreditGrainName(gn)) grainMetaChanged = true;
+          const q = Math.max(0, Number(it.qtyQ || 0));
+          const p = Math.max(0, Number(it.priceQ || 0));
+          return {
+            date: it.date || date,
+            grainName: gn || 'እህል',
+            qtyQ: q,
+            qtyKg: q * 100,
+            priceQ: p,
+            lineTotal: Number((q * p).toFixed(2))
+          };
+        })
         .filter(it => it.lineTotal > 0 || it.qtyQ > 0 || it.grainName !== 'እህል');
-      if (!cleanItems.length) { toast('እባክዎ ቢያንስ አንድ የእህል ዝርዝርና ዋጋ ያስገቡ'); return; }
-      const total = cleanItems.reduce((s, it) => s + Number(it.lineTotal || 0), 0);
-      if (total <= 0) { toast('እባክዎ ትክክለኛ ብዛት እና ዋጋ ያስገቡ'); return; }
+
+      let bankMetaChanged = false;
+      const cleanPayments = oldCreditDraftPayments
+        .map((p, idx) => {
+          const bank = String(p.bank || '').trim() || 'CBE (የኢትዮጵያ ንግድ ባንክ)';
+          if (bank && !state.banks.includes(bank)) {
+            state.banks.unshift(bank);
+            bankMetaChanged = true;
+          }
+          return {
+            id: p.id || ('ocp-' + Date.now().toString().slice(-5) + '-' + idx),
+            date: normalizeDateISO(p.date) || todayISO(),
+            bank,
+            amount: Number(Math.max(0, Number(p.amount || 0)).toFixed(2)),
+            ref: String(p.ref || '').trim()
+          };
+        })
+        .filter(p => p.amount > 0);
+
+      const itemsSum = cleanItems.reduce((s, it) => s + Number(it.lineTotal || 0), 0);
+      const total = Number((openingBalance + itemsSum).toFixed(2));
+      if (total <= 0) {
+        toast('እባክዎ የድሮ ቀሪ ሂሳብ (ማይነስ) ወይም ቢያንስ አንድ የእህል ዝርዝር ያስገቡ');
+        return;
+      }
+      const paid = Number(Math.min(total, cleanPayments.reduce((s, p) => s + p.amount, 0)).toFixed(2));
       state.oldCredits = Array.isArray(state.oldCredits) ? state.oldCredits : [];
+      const nowIsoTs = new Date().toISOString();
       let rec;
       if (editingOldCreditId) {
         const idx = state.oldCredits.findIndex(x => String(x.id) === String(editingOldCreditId));
         if (idx >= 0) {
-          rec = { ...state.oldCredits[idx], kind, date, name, phone, note, paid: Math.min(total, paid), total, isSettled: (total - Math.min(total, paid)) <= 0.01, settledDate: ((total - Math.min(total, paid)) <= 0.01 ? (state.oldCredits[idx].settledDate || todayISO()) : null), items: cleanItems };
+          const newRem = Math.max(0, total - paid);
+          rec = {
+            ...state.oldCredits[idx],
+            kind, date, name, phone, note,
+            openingBalance,
+            items: cleanItems,
+            payments: cleanPayments,
+            paid,
+            total,
+            updatedAt: nowIsoTs,
+            isSettled: newRem <= 0.01,
+            settledDate: newRem <= 0.01 ? (state.oldCredits[idx].settledDate || todayISO()) : null
+          };
           state.oldCredits[idx] = rec;
         }
       }
-      const nowIsoTs = new Date().toISOString();
-      const datedItems = cleanItems.map(it => ({ ...it, date: it.date || date }));
       if (!rec) {
         const samePerson = state.oldCredits.find(x => x.kind === kind && normalizeGrainKey(x.name) === normalizeGrainKey(name));
         if (samePerson) {
-          samePerson.items = [...datedItems, ...(samePerson.items || [])];
-          samePerson.paid = Math.min(
-            samePerson.items.reduce((s, it) => s + Number(it.lineTotal || 0), 0),
-            Number(samePerson.paid || 0) + paid
-          );
-          samePerson.total = samePerson.items.reduce((s, it) => s + Number(it.lineTotal || 0), 0);
+          samePerson.openingBalance = Number((oldCreditOpeningBalance(samePerson) + openingBalance).toFixed(2));
+          samePerson.items = [...cleanItems, ...(samePerson.items || [])];
+          const existingPays = Array.isArray(samePerson.payments) && samePerson.payments.length
+            ? samePerson.payments
+            : (Number(samePerson.paid || 0) > 0 ? [{ id: 'ocp-prev', date: samePerson.date || todayISO(), bank: 'ጥሬ ገንዘብ (Cash)', amount: Number(samePerson.paid || 0), ref: '' }] : []);
+          samePerson.payments = [...cleanPayments, ...existingPays];
+          samePerson.total = oldCreditTotal(samePerson);
+          samePerson.paid = Math.min(samePerson.total, oldCreditPaid(samePerson));
           samePerson.date = date;
           samePerson.updatedAt = nowIsoTs;
           if (phone && !samePerson.phone) samePerson.phone = phone;
           if (note) samePerson.note = samePerson.note ? (samePerson.note + ' | ' + note) : note;
           samePerson.isSettled = (samePerson.total - samePerson.paid) <= 0.01;
+          samePerson.settledDate = samePerson.isSettled ? todayISO() : null;
           rec = samePerson;
           state.oldCredits = [rec, ...state.oldCredits.filter(x => x.id !== rec.id)];
         } else {
+          const newRem = Math.max(0, total - paid);
           rec = {
             id: 'OC-' + Date.now().toString().slice(-5) + Math.floor(Math.random() * 10),
             label: 'የድሮ ዱቤ',
             kind, date, name, phone, note,
-            paid: Math.min(total, paid),
+            openingBalance,
+            items: cleanItems,
+            payments: cleanPayments,
+            paid,
             total,
             updatedAt: nowIsoTs,
-            isSettled: (total - Math.min(total, paid)) <= 0.01,
-            settledDate: (total - Math.min(total, paid)) <= 0.01 ? todayISO() : null,
-            items: datedItems
+            isSettled: newRem <= 0.01,
+            settledDate: newRem <= 0.01 ? todayISO() : null
           };
           state.oldCredits.unshift(rec);
         }
-      } else {
-        rec.updatedAt = nowIsoTs;
-        rec.items = datedItems;
       }
       editingOldCreditId = null;
       oldCreditDraftItems = [];
+      oldCreditDraftPayments = [];
+      if (grainMetaChanged || bankMetaChanged) queueMetaSync('old_credit_meta');
       queueUpsert('oldCredits', rec, true);
-      addLog('old_credit', `የድሮ ዱቤ (${kind}): ${name} — ${fmtETB(total)} (የተከፈለ: ${fmtETB(rec.paid)})`);
+      addLog('old_credit', `የድሮ ዱቤ (${kind}): ${name} — ጠቅላላ: ${fmtETB(rec.total)} (ማይነስ: -${fmtETB(rec.openingBalance || 0)} · የተከፈለ: ${fmtETB(rec.paid)})`);
       saveState();
       closeModal();
       renderAll();
       flushSyncQueue(false);
-      toast('የድሮ ዱቤ በተሳካ ሁኔታ ተቀምጧል');
+      toast('የድሮ ዱቤ በተሳካ ሁኔታ ተቀምጧል ✅');
     }
+
     function openSettleOldCreditModal(id){
       const rec = (state.oldCredits || []).find(x => String(x.id) === String(id));
       if (!rec) { toast('የድሮ ዱቤው አልተገኘም'); return; }
-      const total = Number(rec.total ?? (rec.items || []).reduce((s, it) => s + Number(it.lineTotal || 0), 0));
-      const paid = Number(rec.paid || 0);
-      const rem = Math.max(0, total - paid);
+      const openBal = oldCreditOpeningBalance(rec);
+      const itemsSum = oldCreditItemsSum(rec);
+      const total = oldCreditTotal(rec);
+      const paid = oldCreditPaid(rec);
+      const rem = oldCreditRemaining(rec);
       if (rem <= 0.01) {
         toast('ይህ የድሮ ዱቤ ሙሉ ለሙሉ ተከፍሏል');
         return;
       }
-      openModal(`💵 ክፍያ / ሴትል — ${rec.name}`,
+      const bankOpts = renderBankSelectOptions((state.banks && state.banks[0]) || 'CBE (የኢትዮጵያ ንግድ ባንክ)');
+      const payHist = Array.isArray(rec.payments) && rec.payments.length
+        ? `<div class="preview-box" style="margin-top:0;margin-bottom:10px;">
+             <div style="font-weight:700;margin-bottom:4px;">የቀደሙ ክፍያዎች (${rec.payments.length})</div>
+             <div class="table-wrap"><table><thead><tr><th>ቀን</th><th>ባንክ</th><th>ማጣቀሻ</th><th>መጠን</th></tr></thead><tbody>${rec.payments.map(p => `<tr><td>${esc(formatEthiopianDate(p.date))}</td><td>${esc(p.bank || 'ጥሬ ገንዘብ')}</td><td>${esc(p.ref || '--')}</td><td style="color:var(--ok);font-weight:700;">${fmtETB(p.amount)}</td></tr>`).join('')}</tbody></table></div>
+           </div>`
+        : '';
+      openModal(`💵 ክፍያ መዝግብ — ${rec.name}`,
         `<div class="preview-box" style="margin-top:0;margin-bottom:12px;">
+          ${openBal > 0 ? `<div class="preview-row"><span>የድሮ ቀሪ ሂሳብ (ማይነስ)</span><b style="color:var(--danger);">-${fmtETB(openBal)}</b></div>` : ''}
+          ${itemsSum > 0 ? `<div class="preview-row"><span>የእህል ዝርዝር ድምር</span><b>${fmtETB(itemsSum)}</b></div>` : ''}
           <div class="preview-row"><span>ጠቅላላ ሂሳብ</span><b>${fmtETB(total)}</b></div>
           <div class="preview-row"><span>እስካሁን የተከፈለ</span><b style="color:var(--ok);">${fmtETB(paid)}</b></div>
-          <div class="preview-row" style="border-top:1px dashed var(--line);padding-top:6px;"><span><b>ቀሪ ያልተከፈለ</b></span><b style="color:var(--danger);font-size:1rem;">${fmtETB(rem)}</b></div>
+          <div class="preview-row" style="border-top:1px dashed var(--line);padding-top:6px;"><span><b>ቀሪ ያልተከፈለ</b></span><b style="color:var(--danger);font-size:1rem;">-${fmtETB(rem)}</b></div>
         </div>
+        ${payHist}
         <div class="form-grid">
-          <div class="field"><label>የክፍያ ቀን</label><div id="soc-date-picker"></div></div>
-          <div class="field"><label>አሁን የሚከፈል መጠን (ብር)</label><input type="number" id="soc-amount" step="0.01" min="0.01" max="${rem.toFixed(2)}" value="${rem.toFixed(2)}" /></div>
+          <div class="field"><label>የክፍያ ቀን (ኢትዮጵያ)</label><div id="soc-date-picker"></div></div>
+          <div class="field">
+            <label>ባንክ / የክፍያ መንገድ</label>
+            <select id="soc-bank" onchange="onDepositBankSelectChange('soc-bank','soc-custom-bank-wrap','soc-custom-bank')">${bankOpts.html}</select>
+          </div>
+          <div class="field" id="soc-custom-bank-wrap" style="display:none;">
+            <label>አዲስ የባንክ ስም</label>
+            <input id="soc-custom-bank" placeholder="አዲስ ባንክ ጻፍ..." />
+          </div>
+          <div class="field"><label>አሁን የሚከፈል መጠን (ብር)</label><input type="number" id="soc-amount" step="0.01" min="0.01" max="${rem.toFixed(2)}" placeholder="ለምሳሌ 50000" value="${rem.toFixed(2)}" /></div>
+          <div class="field"><label>ማጣቀሻ / FT (አማራጭ)</label><input id="soc-ref" placeholder="FT / ማስታወሻ..." /></div>
         </div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('soc-amount').value='${rem.toFixed(2)}'">✅ ሙሉውን ክፈል (${fmtETB(rem)})</button>
@@ -2134,50 +2397,68 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       );
       mountEthDatePicker('soc-date-picker', 'soc-date', todayISO());
     }
+
     function applySettleOldCredit(id){
       const rec = (state.oldCredits || []).find(x => String(x.id) === String(id));
       if (!rec) return;
-      const total = Number(rec.total ?? (rec.items || []).reduce((s, it) => s + Number(it.lineTotal || 0), 0));
-      const paid = Number(rec.paid || 0);
+      const total = oldCreditTotal(rec);
+      const paid = oldCreditPaid(rec);
       const rem = Math.max(0, total - paid);
       const payAmt = Math.min(rem, Math.max(0, Number(document.getElementById('soc-amount')?.value || 0)));
       const payDate = readEthDatePicker('soc-date', todayISO());
+      const bank = resolveBankSelection('soc-bank', 'soc-custom-bank') || 'CBE (የኢትዮጵያ ንግድ ባንክ)';
+      const ref = (document.getElementById('soc-ref')?.value || '').trim();
       if (payAmt <= 0) { toast('እባክዎ ከ0 በላይ የክፍያ መጠን ያስገቡ'); return; }
-      rec.paid = Number((paid + payAmt).toFixed(2));
-      rec.payments = Array.isArray(rec.payments) ? rec.payments : [];
-      rec.payments.push({ date: payDate, amount: Number(payAmt.toFixed(2)) });
+      if (!Array.isArray(rec.payments)) {
+        rec.payments = paid > 0 ? [{ id: 'ocp-prev', date: rec.date || todayISO(), bank: 'ጥሬ ገንዘብ (Cash)', amount: paid, ref: '' }] : [];
+      }
+      rec.payments.unshift({
+        id: 'ocp-' + Date.now().toString().slice(-5),
+        date: payDate,
+        bank,
+        amount: Number(payAmt.toFixed(2)),
+        ref
+      });
+      rec.paid = oldCreditPaid(rec);
+      rec.total = total;
+      rec.updatedAt = new Date().toISOString();
       const newRem = Math.max(0, total - rec.paid);
       rec.isSettled = newRem <= 0.01;
       rec.settledDate = rec.isSettled ? payDate : null;
       queueUpsert('oldCredits', rec, true);
-      addLog('old_credit', `የድሮ ዱቤ ክፍያ (${rec.name}): ${fmtETB(payAmt)} — ${rec.isSettled ? 'ሙሉ ለሙሉ ተከፍሏል' : 'ቀሪ: ' + fmtETB(newRem)}`);
+      addLog('old_credit', `የድሮ ዱቤ ክፍያ (${rec.name}): ${fmtETB(payAmt)} በ${bank} — ${rec.isSettled ? 'ሙሉ ለሙሉ ተከፍሏል' : 'ቀሪ: -' + fmtETB(newRem)}`);
       saveState();
       closeModal();
       renderAll();
       flushSyncQueue(false);
-      toast(rec.isSettled ? 'ሙሉ ለሙሉ ተከፍሏል ✅' : `ክፍያ ተመዝግቧል — ቀሪ: ${fmtETB(newRem)}`);
+      toast(rec.isSettled ? 'ሙሉ ለሙሉ ተከፍሏል ✅' : `ክፍያ ተመዝግቧል (${bank}) — ቀሪ: -${fmtETB(newRem)}`);
     }
 
     function previewOldCredit(id){
       const rec = (state.oldCredits || []).find(x => String(x.id) === String(id));
       if (!rec) { toast('የድሮ ዱቤው አልተገኘም'); return; }
-      const total = Number(rec.total ?? (rec.items || []).reduce((s, it) => s + Number(it.lineTotal || 0), 0));
-      const paid = Number(rec.paid || 0);
-      const rem = Math.max(0, total - paid);
+      const openBal = oldCreditOpeningBalance(rec);
+      const total = oldCreditTotal(rec);
+      const paid = oldCreditPaid(rec);
+      const rem = oldCreditRemaining(rec);
       const kindLbl = rec.kind === 'supplier' ? 'አቅራቢ' : 'ደንበኛ';
-      const rowsHtml = (rec.items || []).map((it, i) => `<tr><td>#${i+1}</td><td><b>${esc(localizeGrainName(it.grainName))}</b></td><td>${Number(it.qtyQ || 0).toFixed(2)} ኩ</td><td>${fmtETB(it.priceQ || 0)}</td><td><b>${fmtETB(it.lineTotal || 0)}</b></td></tr>`).join('');
+      const rowsHtml = (rec.items || []).map((it, i) => `<tr><td>#${i+1}</td><td>${esc(formatEthiopianDate(it.date || rec.date))}</td><td><b>${esc(localizeGrainName(it.grainName))}</b></td><td>${Number(it.qtyQ || 0).toFixed(2)} ኩ</td><td>${fmtETB(it.priceQ || 0)}</td><td><b>${fmtETB(it.lineTotal || 0)}</b></td></tr>`).join('');
+      const paysHtml = (rec.payments || []).map((p, i) => `<tr><td>#${i+1}</td><td>${esc(formatEthiopianDate(p.date))}</td><td>${esc(p.bank || 'ጥሬ ገንዘብ')}</td><td>${esc(p.ref || '--')}</td><td><b>${fmtETB(p.amount)}</b></td></tr>`).join('');
       const html = buildPrintBrandHeader(`የድሮ ዱቤ — ${rec.name}`, formatEthiopianDate(rec.date)) +
         `<div class="print-summary-strip">
           <span><b>አይነት:</b> ${kindLbl}</span>
           <span><b>ስልክ:</b> ${esc(rec.phone || '--')}</span>
+          ${openBal > 0 ? `<span><b>ማይነስ (የድሮ ቀሪ):</b> -${fmtETB(openBal)}</span>` : ''}
           <span><b>ጠቅላላ:</b> ${fmtETB(total)}</span>
           <span><b>የተከፈለ:</b> ${fmtETB(paid)}</span>
-          <span><b>ቀሪ:</b> ${rem <= 0.01 ? '✅ ሙሉ ለሙሉ ተከፍሏል' : fmtETB(rem)}</span>
+          <span><b>ቀሪ:</b> ${rem <= 0.01 ? '✅ ሙሉ ለሙሉ ተከፍሏል' : '-' + fmtETB(rem)}</span>
         </div>
         ${rec.note ? `<div class="card-sub" style="margin-bottom:6px;">📝 ${esc(rec.note)}</div>` : ''}
-        <div class="print-section"><table class="print-table"><thead><tr><th>#</th><th>የእህል አይነት</th><th>ብዛት</th><th>ዋጋ / ኩ</th><th>ጠቅላላ</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5">--</td></tr>'}</tbody></table></div>`;
+        ${rowsHtml ? `<div class="print-section"><div class="print-sec-title">የእህል ዝርዝር</div><table class="print-table"><thead><tr><th>#</th><th>ቀን</th><th>የእህል አይነት</th><th>ብዛት</th><th>ዋጋ / ኩ</th><th>ጠቅላላ</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>` : ''}
+        <div class="print-section"><div class="print-sec-title">የክፍያ ታሪክ (Payments)</div><table class="print-table"><thead><tr><th>#</th><th>ቀን</th><th>ባንክ</th><th>ማጣቀሻ</th><th>መጠን</th></tr></thead><tbody>${paysHtml || (paid > 0 ? `<tr><td>#1</td><td>${esc(formatEthiopianDate(rec.date))}</td><td>ጥሬ ገንዘብ</td><td>--</td><td><b>${fmtETB(paid)}</b></td></tr>` : '<tr><td colspan="5">ገና ክፍያ አልተመዘገበም</td></tr>')}</tbody></table></div>`;
       openPrintPreviewModal(html, `የድሮ ዱቤ ፕሪቪው — ${rec.name}`, false);
     }
+
     function deleteOldCredit(id){
       const rec = (state.oldCredits || []).find(x => String(x.id) === String(id));
       if (!rec) return;
@@ -2194,6 +2475,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         }
       });
     }
+
     function renderOldCreditsTable(){
       const tb = document.getElementById('old-credits-tbody');
       if (!tb) return;
@@ -2206,8 +2488,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const rawList = (state.oldCredits || []).filter(r => {
         if (creditFilter === 'customer' && r.kind !== 'customer') return false;
         if (creditFilter === 'supplier' && r.kind !== 'supplier') return false;
-        const tot = Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
-        const rem = Math.max(0, tot - Number(r.paid || 0));
+        const rem = oldCreditRemaining(r);
         const isDone = rem <= 0.01;
         if (pf === 'unpaid' && isDone) return false;
         if (pf === 'paid' && !isDone) return false;
@@ -2221,30 +2502,25 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       if (sortBy === 'name') {
         rawList.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
       } else if (sortBy === 'amount_desc') {
-        rawList.sort((a, b) => Number(b.total ?? 0) - Number(a.total ?? 0));
+        rawList.sort((a, b) => oldCreditTotal(b) - oldCreditTotal(a));
       } else if (sortBy === 'amount_asc') {
-        rawList.sort((a, b) => Number(a.total ?? 0) - Number(b.total ?? 0));
+        rawList.sort((a, b) => oldCreditTotal(a) - oldCreditTotal(b));
       } else if (sortBy === 'date_desc') {
         rawList.sort((a, b) => String(normalizeDateISO(b.date) || '').localeCompare(String(normalizeDateISO(a.date) || '')));
       } else if (sortBy === 'date_asc') {
         rawList.sort((a, b) => String(normalizeDateISO(a.date) || '').localeCompare(String(normalizeDateISO(b.date) || '')));
       } else {
-        // Default: UNPAID on top (most recently updated first), SETTLED/PAID on bottom
         rawList.sort((a, b) => {
-          const aTot = Number(a.total ?? (a.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
-          const aRem = Math.max(0, aTot - Number(a.paid || 0));
-          const bTot = Number(b.total ?? (b.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
-          const bRem = Math.max(0, bTot - Number(b.paid || 0));
-          const aDone = aRem <= 0.01 ? 1 : 0;
-          const bDone = bRem <= 0.01 ? 1 : 0;
+          const aDone = oldCreditRemaining(a) <= 0.01 ? 1 : 0;
+          const bDone = oldCreditRemaining(b) <= 0.01 ? 1 : 0;
           if (aDone !== bDone) return aDone - bDone;
           const aTime = new Date(a.updatedAt || a.date || 0).getTime() || 0;
           const bTime = new Date(b.updatedAt || b.date || 0).getTime() || 0;
           return bTime - aTime;
         });
       }
-      const grandTotal = rawList.reduce((s, r) => s + Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0)), 0);
-      const grandPaid = rawList.reduce((s, r) => s + Number(r.paid || 0), 0);
+      const grandTotal = rawList.reduce((s, r) => s + oldCreditTotal(r), 0);
+      const grandPaid = rawList.reduce((s, r) => s + oldCreditPaid(r), 0);
       const grandRem = Math.max(0, grandTotal - grandPaid);
       const tB = document.getElementById('old-cred-total-badge');
       const pB = document.getElementById('old-cred-paid-badge');
@@ -2255,31 +2531,35 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
 
       const outRows = [];
       rawList.forEach(r => {
-        const tot = Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
-        const paid = Number(r.paid || 0);
-        const rem = Math.max(0, tot - paid);
+        const openBal = oldCreditOpeningBalance(r);
+        const tot = oldCreditTotal(r);
+        const paid = oldCreditPaid(r);
+        const rem = oldCreditRemaining(r);
         const isFullyPaid = rem <= 0.01;
+        const payCount = Array.isArray(r.payments) ? r.payments.length : (paid > 0 ? 1 : 0);
+        const paySummarySub = Array.isArray(r.payments) && r.payments.length
+          ? `<div class="card-sub" style="font-size:0.71rem;">${r.payments.slice(0,2).map(p => `${esc((p.bank||'').split('(')[0].trim())}: ${Math.round(p.amount).toLocaleString()}`).join(' · ')}${r.payments.length>2?` (+${r.payments.length-2})`:''}</div>`
+          : '';
         const settleBtnHtml = isFullyPaid ? '' : `<button type="button" class="btn btn-sm btn-primary" title="ክፍያ / ሴትል" onclick="openSettleOldCreditModal('${r.id}')">💵 ክፈል</button>`;
         const actionsHtml = `${settleBtnHtml} <button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው" onclick="previewOldCredit('${r.id}')">👁️</button> ${renderOwnerActions(`openOldCreditModal('${r.id}')`, `deleteOldCredit('${r.id}')`)}`;
+        const openBadgeHtml = openBal > 0 ? `<span class="badge b-danger" style="margin-right:4px;">ማይነስ: -${fmtETB(openBal)}</span>` : '';
 
-        // Group items by date inside this person's record
         const byDate = new Map();
         (r.items || []).forEach(it => {
           const dKey = normalizeDateISO(it.date || r.date || todayISO()) || todayISO();
           if (!byDate.has(dKey)) byDate.set(dKey, []);
           byDate.get(dKey).push(it);
         });
-        // Latest date on top
         const dateKeys = Array.from(byDate.keys()).sort((a, b) => b.localeCompare(a));
         if (!dateKeys.length) {
           outRows.push(`<tr class="${isFullyPaid ? 'settled-row' : ''}">
             <td style="white-space:nowrap;">${esc(formatEthiopianDate(r.date))}</td>
             <td style="white-space:nowrap;">${localizePartyLabel(r.kind)}</td>
             <td style="white-space:nowrap;"><b>${esc(r.name)}</b></td>
-            <td style="white-space:nowrap;">--</td>
+            <td style="min-width:180px;white-space:nowrap;font-size:0.82rem;">${openBadgeHtml || '--'}</td>
             <td style="white-space:nowrap;"><b>${fmtETB(tot)}</b></td>
-            <td style="color:var(--ok);font-weight:700;white-space:nowrap;">${fmtETB(paid)}</td>
-            <td style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;">${fmtETB(rem)}</td>
+            <td style="color:var(--ok);font-weight:700;white-space:nowrap;">${fmtETB(paid)}${paySummarySub}</td>
+            <td style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;">${isFullyPaid ? fmtETB(0) : '-' + fmtETB(rem)}</td>
             <td style="white-space:nowrap;"><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?(currentLang==='en'?'✅ Paid':'✅ ተከፍሏል'):(currentLang==='en'?'Pending':'ቀሪ')}</span></td>
             <td style="white-space:nowrap;">${actionsHtml}</td>
           </tr>`);
@@ -2288,7 +2568,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         const span = dateKeys.length;
         dateKeys.forEach((dKey, idx) => {
           const dayItems = byDate.get(dKey) || [];
-          const dayText = dayItems.map(it => `${esc(localizeGrainName(it.grainName))} ${Number(it.qtyQ || 0).toFixed(2)}ኩ`).join(', ');
+          const dayText = (idx === 0 ? openBadgeHtml : '') + dayItems.map(it => `${esc(localizeGrainName(it.grainName))} ${Number(it.qtyQ || 0).toFixed(2)}ኩ`).join(', ');
           const rowCls = isFullyPaid ? 'settled-row' : '';
           const borderStyle = idx < span - 1 ? 'border-bottom:1px dashed var(--line);' : '';
           if (idx === 0) {
@@ -2298,8 +2578,8 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
               <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><b>${esc(r.name)}</b></td>
               <td style="min-width:180px;white-space:nowrap;font-size:0.82rem;${borderStyle}">${dayText}</td>
               <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><b>${fmtETB(tot)}</b></td>
-              <td rowspan="${span}" style="color:var(--ok);font-weight:700;white-space:nowrap;vertical-align:middle;">${fmtETB(paid)}</td>
-              <td rowspan="${span}" style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;vertical-align:middle;">${fmtETB(rem)}</td>
+              <td rowspan="${span}" style="color:var(--ok);font-weight:700;white-space:nowrap;vertical-align:middle;">${fmtETB(paid)}${paySummarySub}</td>
+              <td rowspan="${span}" style="color:${isFullyPaid?'var(--ok)':'var(--danger)'};font-weight:700;white-space:nowrap;vertical-align:middle;">${isFullyPaid ? fmtETB(0) : '-' + fmtETB(rem)}</td>
               <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><span class="badge ${isFullyPaid?'b-ok':'b-danger'}">${isFullyPaid?(currentLang==='en'?'✅ Paid':'✅ ተከፍሏል'):(currentLang==='en'?'Pending':'ቀሪ')}</span></td>
               <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;">${actionsHtml}</td>
             </tr>`);
@@ -2607,7 +2887,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
     function openCategoryModal(){openModal('ምድብ ጨምር',`<div class="form-grid"><div class="field"><label>አማርኛ</label><input id="cat-am" placeholder="ለምሳሌ ባቄላ፣ ጤፍ..." oninput="onCategoryAmInput()" /></div><div class="field"><label>English</label><input id="cat-en" placeholder="English suggestion" oninput="this.dataset.userEdited='1'" /></div></div><div id="cat-en-suggestions" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>`,`<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveCategory()">አስቀምጥ</button>`);}
     function saveCategory(){const nameAm=(document.getElementById('cat-am')?.value||'').trim();if(!nameAm)return;state.categories.push({id:'cat-'+Date.now().toString().slice(-4),nameAm,nameEn:(document.getElementById('cat-en')?.value||'').trim()||nameAm});saveState();renderFormSelects();closeModal();}
 
-    function renderDashboard(){const salesSum=state.sales.reduce((s,x)=>s+Number(x.total||0),0),purSum=state.purchases.reduce((s,x)=>s+Number(x.total||0),0),plSum=state.sales.reduce((s,x)=>s+Number(x.realizedPL||0),0),brokerPlSum=(state.brokers||[]).reduce((s,br)=>s+getBrokerAccountedPL(br).totalPL,0),custRem=state.customerCredits.reduce((s,a)=>s+creditAccountRemaining(a),0),suppRem=state.supplierCredits.reduce((s,a)=>s+creditAccountRemaining(a),0);document.getElementById('kpi-sales').textContent=fmtETB(salesSum);document.getElementById('kpi-purchases').textContent=fmtETB(purSum);document.getElementById('kpi-sales-count').textContent=`${state.sales.length} ${currentLang==='en'?'sales':'ሽያጮች'}`;const plEl=document.getElementById('kpi-pl');plEl.textContent=fmtETB(plSum);plEl.style.color=plSum>=0?'var(--ok)':'var(--danger)';const bplEl=document.getElementById('kpi-broker-pl');if(bplEl){bplEl.textContent=`${brokerPlSum>=0?'+':''}${fmtETB(brokerPlSum)}`;bplEl.style.color=brokerPlSum>=0?'var(--ok)':'var(--danger)';}document.getElementById('kpi-cust-credit').textContent=fmtETB(custRem);document.getElementById('kpi-cust-credit-sub').textContent=`${state.customerCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ${currentLang==='en'?'active':'ንቁ'}`;document.getElementById('kpi-supp-credit').textContent=fmtETB(suppRem);document.getElementById('kpi-supp-credit-sub').textContent=`${state.supplierCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ${currentLang==='en'?'active':'ንቁ'}`;const ocTot=(state.oldCredits||[]).reduce((s,r)=>s+Number(r.total??(r.items||[]).reduce((ss,it)=>ss+Number(it.lineTotal||0),0)),0);const ocPaid=(state.oldCredits||[]).reduce((s,r)=>s+Number(r.paid||0),0);const ocRem=Math.max(0,ocTot-ocPaid);const ocActive=(state.oldCredits||[]).filter(r=>{const tot=Number(r.total??(r.items||[]).reduce((ss,it)=>ss+Number(it.lineTotal||0),0));return (tot-Number(r.paid||0))>0.01;}).length;const ocValEl=document.getElementById('kpi-old-credit'),ocSubEl=document.getElementById('kpi-old-credit-sub'),ocTotEl=document.getElementById('kpi-old-credit-total'),ocPaidEl=document.getElementById('kpi-old-credit-paid'),ocUnpaidEl=document.getElementById('kpi-old-credit-unpaid');if(ocValEl)ocValEl.textContent=fmtETB(ocRem);if(ocSubEl)ocSubEl.textContent=`${ocActive} ${currentLang==='en'?'active':'ንቁ'}`;if(ocTotEl)ocTotEl.textContent=fmtETB(ocTot);if(ocPaidEl)ocPaidEl.textContent=fmtETB(ocPaid);if(ocUnpaidEl)ocUnpaidEl.textContent=fmtETB(ocRem);document.getElementById('alerts-summary').innerHTML=`✅ ${state.grains.length} እህሎች · ${(state.baltinaBatches||[]).length} የባልትና ባቾች · ${(state.returns||[]).length} ተመላሽ · ${state.brokers.filter(b=>!b.isInactive).length} አክቲቭ ደላላዎች`;renderDashboardChart();renderBrokerProfitChart();renderExposureCanvas(custRem,suppRem);document.getElementById('exposure-donut').innerHTML=`<div class="preview-box" style="margin-top:0;"><div class="preview-row"><span>ጠቅላላ ዱቤ</span><b>${fmtETB(custRem+suppRem)}</b></div></div>`;document.getElementById('dash-recent-sales').innerHTML=(state.sales||[]).slice(0,6).map(s=>`<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(localizeGrainName(s.grainName))}</td><td>${fmtQ(s.qtyKg)}</td><td><b>${fmtETB(s.total)}</b></td><td style="color:${Number(s.realizedPL||0)>=0?'var(--ok)':'var(--danger)'};font-weight:700;">${fmtETB(s.realizedPL)}</td></tr>`).join('')||'<tr><td colspan="6">--</td></tr>';}
+    function renderDashboard(){const salesSum=state.sales.reduce((s,x)=>s+Number(x.total||0),0),purSum=state.purchases.reduce((s,x)=>s+Number(x.total||0),0),plSum=state.sales.reduce((s,x)=>s+Number(x.realizedPL||0),0),brokerPlSum=(state.brokers||[]).reduce((s,br)=>s+getBrokerAccountedPL(br).totalPL,0),custRem=state.customerCredits.reduce((s,a)=>s+creditAccountRemaining(a),0),suppRem=state.supplierCredits.reduce((s,a)=>s+creditAccountRemaining(a),0);document.getElementById('kpi-sales').textContent=fmtETB(salesSum);document.getElementById('kpi-purchases').textContent=fmtETB(purSum);document.getElementById('kpi-sales-count').textContent=`${state.sales.length} ${currentLang==='en'?'sales':'ሽያጮች'}`;const plEl=document.getElementById('kpi-pl');plEl.textContent=fmtETB(plSum);plEl.style.color=plSum>=0?'var(--ok)':'var(--danger)';const bplEl=document.getElementById('kpi-broker-pl');if(bplEl){bplEl.textContent=`${brokerPlSum>=0?'+':''}${fmtETB(brokerPlSum)}`;bplEl.style.color=brokerPlSum>=0?'var(--ok)':'var(--danger)';}document.getElementById('kpi-cust-credit').textContent=fmtETB(custRem);document.getElementById('kpi-cust-credit-sub').textContent=`${state.customerCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ${currentLang==='en'?'active':'ንቁ'}`;document.getElementById('kpi-supp-credit').textContent=fmtETB(suppRem);document.getElementById('kpi-supp-credit-sub').textContent=`${state.supplierCredits.filter(a=>creditAccountRemaining(a)>0.01).length} ${currentLang==='en'?'active':'ንቁ'}`;const ocTot=(state.oldCredits||[]).reduce((s,r)=>s+oldCreditTotal(r),0);const ocPaid=(state.oldCredits||[]).reduce((s,r)=>s+oldCreditPaid(r),0);const ocRem=Math.max(0,ocTot-ocPaid);const ocActive=(state.oldCredits||[]).filter(r=>oldCreditRemaining(r)>0.01).length;const ocValEl=document.getElementById('kpi-old-credit'),ocSubEl=document.getElementById('kpi-old-credit-sub'),ocTotEl=document.getElementById('kpi-old-credit-total'),ocPaidEl=document.getElementById('kpi-old-credit-paid'),ocUnpaidEl=document.getElementById('kpi-old-credit-unpaid');if(ocValEl)ocValEl.textContent=fmtETB(ocRem);if(ocSubEl)ocSubEl.textContent=`${ocActive} ${currentLang==='en'?'active':'ንቁ'}`;if(ocTotEl)ocTotEl.textContent=fmtETB(ocTot);if(ocPaidEl)ocPaidEl.textContent=fmtETB(ocPaid);if(ocUnpaidEl)ocUnpaidEl.textContent=fmtETB(ocRem);document.getElementById('alerts-summary').innerHTML=`✅ ${state.grains.length} እህሎች · ${(state.baltinaBatches||[]).length} የባልትና ባቾች · ${(state.returns||[]).length} ተመላሽ · ${state.brokers.filter(b=>!b.isInactive).length} አክቲቭ ደላላዎች`;renderDashboardChart();renderBrokerProfitChart();renderExposureCanvas(custRem,suppRem);document.getElementById('exposure-donut').innerHTML=`<div class="preview-box" style="margin-top:0;"><div class="preview-row"><span>ጠቅላላ ዱቤ</span><b>${fmtETB(custRem+suppRem)}</b></div></div>`;document.getElementById('dash-recent-sales').innerHTML=(state.sales||[]).slice(0,6).map(s=>`<tr><td>${esc(formatEthiopianDate(s.date))}</td><td>${esc(s.customer)}</td><td>${esc(localizeGrainName(s.grainName))}</td><td>${fmtQ(s.qtyKg)}</td><td><b>${fmtETB(s.total)}</b></td><td style="color:${Number(s.realizedPL||0)>=0?'var(--ok)':'var(--danger)'};font-weight:700;">${fmtETB(s.realizedPL)}</td></tr>`).join('')||'<tr><td colspan="6">--</td></tr>';}
     function baseGrainGroupName(name){
       const raw=String(name||'').trim();
       if(!raw)return 'እህል';
@@ -2681,7 +2961,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       const curPay = window._tablePayFilter[kind] || 'all';
       const curFrom = window._tableDateFrom[kind] || '';
       const curTo = window._tableDateTo[kind] || '';
-      const grainOpts = [`<option value="all">${isEn?'All Grains':'ሁሉም እህሎች'}</option>`, ...(state.grains||[]).map(g=>`<option value="${esc(g.name)}" ${curGrain===g.name?'selected':''}>${esc(g.name)}</option>`)].join('');
+      const grainOpts = [`<option value="all">${isEn?'All Grains':'ሁሉም እህሎች'}</option>`, ...(kind==='oldCredits' ? collectAllOldCreditGrainNames().map(n=>`<option value="${esc(n)}" ${curGrain===n?'selected':''}>${esc(n)}</option>`) : (state.grains||[]).map(g=>`<option value="${esc(g.name)}" ${curGrain===g.name?'selected':''}>${esc(g.name)}</option>`))].join('');
       const sortOpts = kind === 'inventory'
         ? `<option value="name" ${curSort==='name'?'selected':''}>${isEn?'Name (A-Z)':'በስም (A-Z)'}</option><option value="stock_desc" ${curSort==='stock_desc'?'selected':''}>${isEn?'Stock (High → Low)':'በክምችት (ከብዙ ወደ ትንሽ)'}</option><option value="stock_asc" ${curSort==='stock_asc'?'selected':''}>${isEn?'Stock (Low → High)':'በክምችት (ከትንሽ ወደ ብዙ)'}</option>`
         : `<option value="recent" ${curSort==='recent'?'selected':''}>${isEn?'Recently Updated (Top)':'በቅርብ ጊዜ የተዘመነ (ከላይ)'}</option><option value="date_desc" ${curSort==='date_desc'?'selected':''}>${isEn?'Date (Newest First)':'በቀን (አዲስ መጀመሪያ)'}</option><option value="date_asc" ${curSort==='date_asc'?'selected':''}>${isEn?'Date (Oldest First)':'በቀን (ቆየ መጀመሪያ)'}</option><option value="name" ${curSort==='name'?'selected':''}>${isEn?'Name (A-Z)':'በሰው ስም (A-Z)'}</option><option value="amount_desc" ${curSort==='amount_desc'?'selected':''}>${isEn?'Amount (High → Low)':'በመጠን (ከትልቅ ወደ ትንሽ)'}</option><option value="amount_asc" ${curSort==='amount_asc'?'selected':''}>${isEn?'Amount (Low → High)':'በመጠን (ከትንሽ ወደ ትልቅ)'}</option>`;
@@ -3167,10 +3447,10 @@ function buildSmartReportHtml(){
     sections.push(`<div class="print-section"><div class="print-sec-title">ዱቤዎች (${creditRows.length}) — ቀሪ: ${fmtETB(cRem)}</div><table class="print-table"><thead><tr><th>አይነት</th><th>ስም</th><th>ጠቅላላ</th><th>የተከፈለ</th><th>ቀሪ</th></tr></thead><tbody>${creditRows.map(x=>`<tr><td>${esc(x.kind)}</td><td><b>${esc(x.name)}</b></td><td>${fmtETB(x.tot)}</td><td>${fmtETB(x.paid)}</td><td><b>${fmtETB(x.rem)}</b></td></tr>`).join('')}</tbody></table></div>`);
   }
   if(oldCreditRows.length){
-    const oTot = oldCreditRows.reduce((a,r)=>a+Number(r.total??(r.items||[]).reduce((ss,it)=>ss+Number(it.lineTotal||0),0)),0);
-    const oPaid = oldCreditRows.reduce((a,r)=>a+Number(r.paid||0),0);
+    const oTot = oldCreditRows.reduce((a,r)=>a+oldCreditTotal(r),0);
+    const oPaid = oldCreditRows.reduce((a,r)=>a+oldCreditPaid(r),0);
     const oRem = Math.max(0, oTot - oPaid);
-    sections.push(`<div class="print-section"><div class="print-sec-title">የድሮ ዱቤ (${oldCreditRows.length}) — ጠቅላላ: ${fmtETB(oTot)} · የተከፈለ: ${fmtETB(oPaid)} · ቀሪ: ${fmtETB(oRem)}</div><table class="print-table"><thead><tr><th>ቀን</th><th>አይነት</th><th>ስም</th><th>እህል ዝርዝር</th><th>ጠቅላላ</th><th>የተከፈለ</th><th>ቀሪ</th></tr></thead><tbody>${oldCreditRows.map(r=>{const tot=Number(r.total??(r.items||[]).reduce((ss,it)=>ss+Number(it.lineTotal||0),0));const pd=Number(r.paid||0);const rm=Math.max(0,tot-pd);const its=(r.items||[]).map(it=>`${esc(localizeGrainName(it.grainName))} ${Number(it.qtyQ||0).toFixed(2)}ኩ`).join(', ');return `<tr><td>${esc(formatEthiopianDate(r.date))}</td><td>${localizePartyLabel(r.kind)}</td><td><b>${esc(r.name)}</b></td><td>${its||'--'}</td><td>${fmtETB(tot)}</td><td>${fmtETB(pd)}</td><td>${rm<=0.01?'✅ ሙሉ ለሙሉ ተከፍሏል':fmtETB(rm)}</td></tr>`;}).join('')}</tbody></table></div>`);
+    sections.push(`<div class="print-section"><div class="print-sec-title">የድሮ ዱቤ (${oldCreditRows.length}) — ጠቅላላ: ${fmtETB(oTot)} · የተከፈለ: ${fmtETB(oPaid)} · ቀሪ: ${fmtETB(oRem)}</div><table class="print-table"><thead><tr><th>ቀን</th><th>አይነት</th><th>ስም</th><th>ማይነስ / እህል ዝርዝር</th><th>ጠቅላላ</th><th>የተከፈለ</th><th>ቀሪ</th></tr></thead><tbody>${oldCreditRows.map(r=>{const ob=oldCreditOpeningBalance(r);const tot=oldCreditTotal(r);const pd=oldCreditPaid(r);const rm=Math.max(0,tot-pd);const its=[ob>0?`ማይነስ: -${fmtETB(ob)}`:'',...(r.items||[]).map(it=>`${esc(localizeGrainName(it.grainName))} ${Number(it.qtyQ||0).toFixed(2)}ኩ`)].filter(Boolean).join(', ');return `<tr><td>${esc(formatEthiopianDate(r.date))}</td><td>${localizePartyLabel(r.kind)}</td><td><b>${esc(r.name)}</b></td><td>${its||'--'}</td><td>${fmtETB(tot)}</td><td>${fmtETB(pd)}</td><td>${rm<=0.01?'✅ ሙሉ ለሙሉ ተከፍሏል':'-'+fmtETB(rm)}</td></tr>`;}).join('')}</tbody></table></div>`);
   }
   if(baltina.length){
     sections.push(`<div class="print-section"><div class="print-sec-title">ባልትና (${baltina.length})</div><table class="print-table"><thead><tr><th>ቀን</th><th>ባች / ስም</th><th>ገባ/ወጣ</th><th>ወጪ</th><th>ገለባ</th><th>ማስታወሻ</th></tr></thead><tbody>${baltina.map(b=>`<tr><td>${esc(formatEthiopianDate(b.date))}</td><td><b>${esc(b.batchName||b.outputName)}</b> (${esc(b.rawGrainName)}→${esc(b.outputName)})</td><td>${fmtQ(b.rawKg)}/${fmtQ(b.outputKg)}</td><td>${fmtETB(baltinaExpenseSum(b.expenses))}</td><td>${fmtETB(b.huskRevenue||0)}</td><td>${esc(b.batchNote||'')}</td></tr>`).join('')}</tbody></table></div>`);
@@ -3256,16 +3536,20 @@ function printSmartReport(){
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(saleRows), '2-ሽያጭ (Sales)');
 
-      // Sheet 3: Old Credits (የድሮ ዱቤ) — expanded items & merged cells for same name!
-      const ocRows = [['ስም','አይነት','ስልክ','ቀን','የእህል ዝርዝር','ብዛት (ኩ)','ዋጋ / ኩ','የመስመር ድምር','ጠቅላላ','የተከፈለ','ቀሪ','ሁኔታ']];
+      // Sheet 3: Old Credits (የድሮ ዱቤ) — expanded items, opening balance (ማይነስ), payments & merged cells!
+      const ocRows = [['ስም','አይነት','ስልክ','ቀን','የእህል ዝርዝር','ብዛት (ኩ)','ዋጋ / ኩ','የመስመር ድምር','ማይነስ (የድሮ ቀሪ)','ጠቅላላ','የተከፈለ','ቀሪ','የክፍያ ዝርዝር (ቀን/ባንክ/ብር)','ሁኔታ']];
       const ocMerges = [];
       let rIdx = 1;
       (state.oldCredits || []).forEach(r => {
-        const tot = Number(r.total ?? (r.items || []).reduce((ss, it) => ss + Number(it.lineTotal || 0), 0));
-        const paid = Number(r.paid || 0);
-        const rem = Math.max(0, tot - paid);
+        const openBal = oldCreditOpeningBalance(r);
+        const tot = oldCreditTotal(r);
+        const paid = oldCreditPaid(r);
+        const rem = oldCreditRemaining(r);
         const status = rem <= 0.01 ? 'ተከፍሏል' : 'ቀሪ';
-        const items = Array.isArray(r.items) && r.items.length ? r.items : [{ date: r.date, grainName: r.note || '--', qtyQ: 0, priceQ: 0, lineTotal: tot }];
+        const payStr = Array.isArray(r.payments) && r.payments.length
+          ? r.payments.map(p => `${ethD(p.date)} | ${p.bank || 'ጥሬ ገንዘብ'} | ${Number(p.amount || 0)}`).join(' ; ')
+          : (paid > 0 ? `${ethD(r.date)} | ጥሬ ገንዘብ | ${paid}` : '');
+        const items = Array.isArray(r.items) && r.items.length ? r.items : [{ date: r.date, grainName: openBal > 0 ? 'ማይነስ (የድሮ ቀሪ)' : (r.note || '--'), qtyQ: 0, priceQ: 0, lineTotal: 0 }];
         const startRow = rIdx;
         items.forEach((it, i) => {
           ocRows.push([
@@ -3277,16 +3561,18 @@ function printSmartReport(){
             Number(it.qtyQ || 0),
             Number(it.priceQ || 0),
             Number(it.lineTotal || 0),
+            i === 0 ? (openBal > 0 ? -openBal : 0) : '',
             i === 0 ? tot : '',
             i === 0 ? paid : '',
-            i === 0 ? rem : '',
+            i === 0 ? (rem > 0.01 ? -rem : 0) : '',
+            i === 0 ? payStr : '',
             i === 0 ? status : ''
           ]);
           rIdx++;
         });
         const endRow = rIdx - 1;
         if (endRow > startRow) {
-          [0,1,2,8,9,10,11].forEach(c => ocMerges.push({ s: { r: startRow, c }, e: { r: endRow, c } }));
+          [0,1,2,8,9,10,11,12,13].forEach(c => ocMerges.push({ s: { r: startRow, c }, e: { r: endRow, c } }));
         }
       });
       const ocWs = XLSX.utils.aoa_to_sheet(ocRows);
@@ -3948,6 +4234,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.27.82-full-clean"></script>
+<script type="module" src="./firebase.js?v=2026.12.30.83-oldcredit-login-fix"></script>
 </body>
 </html>
