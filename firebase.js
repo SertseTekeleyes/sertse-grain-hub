@@ -1,4 +1,4 @@
-// App version: 2026.12.31.86-multi-pur-sale-credits-edit
+// App version: 2026.12.31.87-fix-unpaid-multirow-merged-sales
 // Firebase Modular SDK (v10) bridge for Sertse Grain Trading Hub
 // Place this file next to index.html as ./firebase.js and deploy with `firebase deploy`.
 

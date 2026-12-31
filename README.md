@@ -1,18 +1,14 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.31.86-multi-pur-sale-credits-edit`
+Version: `2026.12.31.87-fix-unpaid-multirow-merged-sales`
 Project ID: `sertse-grain-hub`
 
-## Updates in v86
-- **Multi-Grain Entry in BOTH Sales (`ሽያጭ`) and Purchases (`ግዢ`):**
-  - Added `➕ ሌላ እህል ጨምር (Add to List)` and a live item cart in both POS (`#sale-form`) and Purchases (`#purchase-form`) so you can record multiple grains for one customer/supplier in a single submission.
-  - Removed blocking HTML `required` attributes from qty/price inputs when items are in the cart, with clean JS validation and live combined totals.
-- **Active Credits (`ዱቤዎች`) Upgraded to Match Old Credits Style:**
-  - Merged rows (`rowspan`) by person, grouped by exact Ethiopian date (same-day items combined on one line; different dates shown on separate sub-rows).
-  - Added `💵 ክፈል` payment modal with Ethiopian date, full Ethiopian banks list + Cash + custom bank (`➕ አዲስ ባንክ ጨምር...`), reference/FT, and payment history.
-  - Upgraded `✏️` Edit modal (`openEditCreditModal`) to properly edit grain items (date, grain, qty, amount, add/remove) AND payment records (date, bank, amount, ref, add/remove).
-  - Added `👁️` Preview & Print/PDF export plus merged-cell Excel export (`5-ዱቤዎች (Credits)`).
-- **Ethiopian Year Picker Starts at `2017 ዓ.ም`:**
-  - Removed 1980s–2016 years from `mountEthDatePicker()`; all date pickers start cleanly at `2017 ዓ.ም`.
-- **First-Attempt Login & Metadata Sync (`firebase.js`):**
-  - Included `_isSigningIn` race-condition fix and `hub_meta/app_settings` loading on login.
+## Updates in v87
+- **Fixed Paid → Unpaid Credit Editing (`ዱቤ` & `የድሮ ዱቤ`):**
+  - Fixed a bug in `creditAccountPaid()` and `oldCreditPaid()` where removing all payments (`payments: []`) fell back to the old `paid` value instead of `0`.
+  - Updated `saveCreditEdits()` to recalculate `paid`, `isSettled`, and `settledDate` directly from the edited payment list, and added a one-click **`↩️ ያልተከፈለ አድርግ`** button in both Credit Edit and Old Credit Edit modals.
+- **Redesigned Multi-Grain Sales (`POS`) & Purchases (`ግዢ`) Forms:**
+  - Replaced the clunky cart workflow with a clean, universal **inline multi-row invoice form** (`#sale-rows-wrap` and `#pur-rows-wrap`).
+  - Fill Date, Customer/Supplier, Phone, and Payment once at the top; click **`➕ ሌላ እህል ጨምር`** to add rows (`#1`, `#2`, `#3`, `#4`...) with live per-row totals and a combined grand total.
+- **Merged Cells (`rowspan`) in Sales & Purchases History Tables:**
+  - Multi-grain sales and purchases recorded together (for named customers or `ተራ ደንበኛ`) share a `batchId` and display with **merged Date (`ቀን`) and Customer/Supplier (`ደንበኛ`/`አቅራቢ`) cells**, listing only the individual grain rows cleanly underneath.
