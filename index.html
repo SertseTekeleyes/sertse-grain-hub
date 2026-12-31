@@ -3659,7 +3659,12 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         const span = grp.items.length;
         const first = grp.items[0];
         const grpTotal = grp.items.reduce((a, x) => a + Number(x.total || 0), 0);
+        const grpPaid = grp.items.reduce((a, x) => a + Number(x.paid || 0), 0);
+        const grpDue = Math.max(0, Number((grpTotal - grpPaid).toFixed(2)));
         const grpPL = grp.items.reduce((a, x) => a + Number(x.realizedPL || 0), 0);
+        const statusBadge = grpDue > 0.01
+          ? `<div style="margin-top:3px;"><span class="badge b-danger">ቀሪ ዱቤ: ${fmtETB(grpDue)}</span></div>`
+          : `<div style="margin-top:3px;"><span class="badge b-ok">✅ ተከፍሏል (ቀሪ: 0)</span></div>`;
         grp.items.forEach((s, idx) => {
           const innerBorder = idx < span - 1 ? 'border-bottom:1px dashed var(--line);' : '';
           const grainCells = `<td style="${innerBorder}"><b>${esc(localizeGrainName(s.grainName))}</b></td>
@@ -3669,7 +3674,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
               <td rowspan="${span}" style="vertical-align:middle;">${esc(formatEthiopianDate(first.date))}</td>
               <td rowspan="${span}" style="vertical-align:middle;"><b>${esc(first.customer)}</b></td>
               ${grainCells}
-              <td rowspan="${span}" style="vertical-align:middle;"><b>${fmtETB(grpTotal)}</b></td>
+              <td rowspan="${span}" style="vertical-align:middle;"><b>${fmtETB(grpTotal)}</b>${statusBadge}</td>
               <td rowspan="${span}" style="vertical-align:middle;color:${grpPL>=0?'var(--ok)':'var(--danger)'};font-weight:700;">${fmtETB(grpPL)}</td>
               <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው & ፕሪንት" onclick="previewSaleReceipt('${first.id}')">👁️</button> ${renderOwnerActions(`openEditSaleModal('${first.id}')`,`deleteSale('${first.id}')`)}</td>
             </tr>`);
@@ -3686,6 +3691,11 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         const span = grp.items.length;
         const first = grp.items[0];
         const grpTotal = grp.items.reduce((a, x) => a + Number(x.total || 0), 0);
+        const grpPaid = grp.items.reduce((a, x) => a + Number(x.paid || 0), 0);
+        const grpDue = Math.max(0, Number((grpTotal - grpPaid).toFixed(2)));
+        const pStatusBadge = grpDue > 0.01
+          ? `<div style="margin-top:3px;"><span class="badge b-danger">ቀሪ ዱቤ: ${fmtETB(grpDue)}</span></div>`
+          : `<div style="margin-top:3px;"><span class="badge b-ok">✅ ተከፍሏል (ቀሪ: 0)</span></div>`;
         grp.items.forEach((p, idx) => {
           const innerBorder = idx < span - 1 ? 'border-bottom:1px dashed var(--line);' : '';
           const grainCells = `<td style="${innerBorder}"><b>${esc(localizeGrainName(p.grainName))}</b></td>
@@ -3696,7 +3706,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
               <td rowspan="${span}" style="vertical-align:middle;">${esc(formatEthiopianDate(first.date))}</td>
               <td rowspan="${span}" style="vertical-align:middle;"><b>${esc(first.supplier)}</b></td>
               ${grainCells}
-              <td rowspan="${span}" style="vertical-align:middle;"><b>${fmtETB(grpTotal)}</b></td>
+              <td rowspan="${span}" style="vertical-align:middle;"><b>${fmtETB(grpTotal)}</b>${pStatusBadge}</td>
               <td rowspan="${span}" style="white-space:nowrap;vertical-align:middle;"><button type="button" class="btn btn-sm btn-soft" title="ፕሪቪው & ፕሪንት" onclick="previewPurchaseReceipt('${first.id}')">👁️</button> ${renderOwnerActions(`openEditPurchaseModal('${first.id}')`,`deletePurchase('${first.id}')`)}</td>
             </tr>`);
           } else {
@@ -3705,6 +3715,25 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
         });
       });
       document.getElementById('purchases-history-tbody').innerHTML = pHtml.join('') || '<tr><td colspan="7" class="card-sub">ምንም ግዢ የለም</td></tr>';
+    }
+
+    function isGenericPartyName(name){
+      const n = String(name || '').trim().toLowerCase();
+      return !n || n === 'ተራ ደንበኛ' || n === 'walk-in customer' || n === 'አቅራቢ' || n === 'ደንበኛ';
+    }
+    function buildPartyQuickPickerOptions(kind){
+      const parties = collectKnownParties().filter(p => !kind || p.kind === kind);
+      return `<option value="">-- ከነበሩት ስሞች በፍጥነት ምረጥ --</option>` +
+        parties.map(p => `<option value="${esc(p.name)}||${esc(p.phone)}">${esc(p.name)}${p.phone ? ' (' + esc(p.phone) + ')' : ''}</option>`).join('');
+    }
+    function onEditPartyQuickPick(val, nameId, phoneId, recalcFn){
+      if(!val) return;
+      const [name, phone] = val.split('||');
+      const nEl = document.getElementById(nameId);
+      const pEl = document.getElementById(phoneId);
+      if(nEl && name) nEl.value = name;
+      if(pEl && phone) pEl.value = normalizeEthPhone(phone);
+      if(typeof recalcFn === 'function') recalcFn();
     }
 
     let editSaleBatchIds = [];
@@ -3728,15 +3757,37 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       openModal(`✏️ ሽያጭ አርም — ${first.customer}${items.length>1 ? ` (${items.length} እህሎች)` : ''}`,
         `<div class="form-grid">
           <div class="field"><label>ቀን</label><div id="es-date-picker"></div></div>
-          <div class="field"><label>ደንበኛ</label><input id="es-customer" value="${esc(first.customer)}" /></div>
+          <div class="field">
+            <label id="es-cust-lbl">ደንበኛ (ከነበሩት ፈልግ ወይም አዲስ ጻፍ)</label>
+            <input id="es-customer" list="party-suggestions-list" autocomplete="off" value="${esc(first.customer)}" oninput="recalcEditSaleBatchSummary()" />
+            <select style="margin-top:5px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-alt);font-size:0.8rem;" onchange="onEditPartyQuickPick(this.value,'es-customer','es-phone',recalcEditSaleBatchSummary)">${buildPartyQuickPickerOptions('customer')}</select>
+          </div>
           <div class="field"><label>ስልክ</label><input type="tel" id="es-phone" value="${esc(first.phone||'')}" placeholder="+251 9..." /></div>
-          <div class="field"><label>ጠቅላላ የተከፈለ (ብር)</label><input type="number" id="es-paid" step="0.01" min="0" value="${Number(totPaid.toFixed(2))}" oninput="recalcEditSaleBatchSummary()" /></div>
+          <div class="field">
+            <label>ጠቅላላ የተከፈለ (ብር)</label>
+            <input type="number" id="es-paid" step="0.01" min="0" value="${Number(totPaid.toFixed(2))}" oninput="recalcEditSaleBatchSummary()" />
+            <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-danger" onclick="document.getElementById('es-paid').value='0';recalcEditSaleBatchSummary();">↩️ ሙሉ ዱቤ (0)</button>
+              <button type="button" class="btn btn-sm btn-soft" onclick="setEditSaleFullPaid()">✅ ሙሉ ክፍያ</button>
+            </div>
+          </div>
         </div>
+        <div id="es-name-warn" class="preview-box" style="display:none;border-color:var(--danger);background:var(--danger-soft);color:var(--danger);font-weight:700;">⚠️ ወደ ዱቤ ስለተቀየረ እባክዎ ትክክለኛ የደንበኛ ስም ይምረጡ ወይም ያስገቡ! («ተራ ደንበኛ» አይፈቀድም)</div>
         <div class="section-gap">${itemsHtml}</div>
         <div id="es-summary-box" class="preview-box"></div>`,
         `<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="saveSaleEdits()">💾 አስቀምጥ</button>`
       );
       mountEthDatePicker('es-date-picker', 'es-date', first.date || todayISO());
+      refreshSuggestionLists();
+      recalcEditSaleBatchSummary();
+    }
+    function setEditSaleFullPaid(){
+      let grand = 0;
+      editSaleBatchIds.forEach((_, i) => {
+        grand += Math.max(0, Number(document.getElementById(`es-qty-${i}`)?.value || 0)) * Math.max(0, Number(document.getElementById(`es-price-${i}`)?.value || 0));
+      });
+      const el = document.getElementById('es-paid');
+      if(el) el.value = grand.toFixed(2);
       recalcEditSaleBatchSummary();
     }
     function recalcEditSaleBatchSummary(){
@@ -3751,16 +3802,22 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       });
       const paid = Math.min(grand, Math.max(0, Number(document.getElementById('es-paid')?.value || 0)));
       const rem = Math.max(0, grand - paid);
+      const custVal = (document.getElementById('es-customer')?.value || '').trim();
+      const needName = rem > 0.01 && isGenericPartyName(custVal);
+      const warnEl = document.getElementById('es-name-warn');
+      if(warnEl) warnEl.style.display = needName ? '' : 'none';
+      const lblEl = document.getElementById('es-cust-lbl');
+      if(lblEl) lblEl.textContent = rem > 0.01 ? 'ደንበኛ * (በዱቤ ግዴታ ነው — ፈልግ ወይም ጻፍ)' : 'ደንበኛ (ከነበሩት ፈልግ ወይም አዲስ ጻፍ)';
       const box = document.getElementById('es-summary-box');
       if(box) box.innerHTML = `<div class="preview-row"><span>ጠቅላላ ዋጋ</span><b>${fmtETB(grand)}</b></div>
         <div class="preview-row"><span>የተከፈለ</span><b style="color:var(--ok);">${fmtETB(paid)}</b></div>
-        <div class="preview-row"><span>ቀሪ ዱቤ</span><b style="color:${rem>0.01?'var(--danger)':'var(--ok)'};">${fmtETB(rem)}</b></div>`;
+        <div class="preview-row"><span>ቀሪ ዱቤ</span><b style="color:${rem>0.01?'var(--danger)':'var(--ok)'};">${rem>0.01 ? fmtETB(rem) : '0.00 ብር (✅ ተከፍሏል)'}</b></div>`;
     }
     function saveSaleEdits(){
       const items = editSaleBatchIds.map(sid => state.sales.find(x => x.id === sid)).filter(Boolean);
       if(!items.length) return;
       const newDate = readEthDatePicker('es-date', items[0].date || todayISO());
-      const newCust = (document.getElementById('es-customer')?.value || items[0].customer).trim();
+      const newCust = (document.getElementById('es-customer')?.value || '').trim();
       const newPhone = normalizeEthPhone((document.getElementById('es-phone')?.value || '').trim());
       const parsed = [];
       for(let i = 0; i < items.length; i++){
@@ -3779,13 +3836,22 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       }
       const grandTotal = parsed.reduce((a, x) => a + x.total, 0);
       let remPaid = Math.min(grandTotal, Math.max(0, Number(document.getElementById('es-paid')?.value || 0)));
+      const totalDue = Math.max(0, grandTotal - remPaid);
+      if(totalDue > 0.01 && isGenericPartyName(newCust)){
+        toast('ወደ ዱቤ ስለተቀየረ እባክዎ ትክክለኛ የደንበኛ ስም ያስገቡ!');
+        const cEl = document.getElementById('es-customer');
+        if(cEl){ cEl.focus(); cEl.select(); }
+        recalcEditSaleBatchSummary();
+        return;
+      }
+      const finalCust = newCust || I18N[currentLang].walkinName;
       const nowIso = new Date().toISOString();
       parsed.forEach(({ s, qtyKg, priceQ, total }) => {
         const paid = Number(Math.min(total, remPaid).toFixed(2));
         remPaid = Math.max(0, remPaid - paid);
-        const due = Math.max(0, total - paid);
+        const due = Math.max(0, Number((total - paid).toFixed(2)));
         s.date = newDate;
-        s.customer = newCust;
+        s.customer = finalCust;
         s.phone = newPhone;
         s.qtyKg = qtyKg;
         s.unitPriceQ = priceQ;
@@ -3803,7 +3869,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       closeModal();
       renderAll();
       flushSyncQueue(false);
-      toast('ሽያጭ በተሳካ ሁኔታ ተሻሽሏል ✅');
+      toast(totalDue > 0.01 ? `ሽያጭ ወደ ዱቤ ተቀይሯል — ቀሪ: ${fmtETB(totalDue)} ✅` : 'ሽያጭ ተሻሽሏል (✅ ተከፍሏል)');
     }
     function deleteSale(id){
       if(!isOwnerLoggedIn){ switchView('settings'); return; }
@@ -3857,15 +3923,37 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       openModal(`✏️ ግዢ አርም — ${first.supplier}${items.length>1 ? ` (${items.length} እህሎች)` : ''}`,
         `<div class="form-grid">
           <div class="field"><label>ቀን</label><div id="ep-date-picker"></div></div>
-          <div class="field"><label>አቅራቢ</label><input id="ep-supplier" value="${esc(first.supplier)}" /></div>
+          <div class="field">
+            <label id="ep-supp-lbl">አቅራቢ (ከነበሩት ፈልግ ወይም አዲስ ጻፍ)</label>
+            <input id="ep-supplier" list="party-suggestions-list" autocomplete="off" value="${esc(first.supplier)}" oninput="recalcEditPurBatchSummary()" />
+            <select style="margin-top:5px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-alt);font-size:0.8rem;" onchange="onEditPartyQuickPick(this.value,'ep-supplier','ep-phone',recalcEditPurBatchSummary)">${buildPartyQuickPickerOptions('supplier')}</select>
+          </div>
           <div class="field"><label>ስልክ</label><input type="tel" id="ep-phone" value="${esc(first.phone||'')}" placeholder="+251 9..." /></div>
-          <div class="field"><label>ጠቅላላ የተከፈለ (ብር)</label><input type="number" id="ep-paid" step="0.01" min="0" value="${Number(totPaid.toFixed(2))}" oninput="recalcEditPurBatchSummary()" /></div>
+          <div class="field">
+            <label>ጠቅላላ የተከፈለ (ብር)</label>
+            <input type="number" id="ep-paid" step="0.01" min="0" value="${Number(totPaid.toFixed(2))}" oninput="recalcEditPurBatchSummary()" />
+            <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-danger" onclick="document.getElementById('ep-paid').value='0';recalcEditPurBatchSummary();">↩️ ሙሉ ዱቤ (0)</button>
+              <button type="button" class="btn btn-sm btn-soft" onclick="setEditPurFullPaid()">✅ ሙሉ ክፍያ</button>
+            </div>
+          </div>
         </div>
+        <div id="ep-name-warn" class="preview-box" style="display:none;border-color:var(--danger);background:var(--danger-soft);color:var(--danger);font-weight:700;">⚠️ ወደ ዱቤ ስለተቀየረ እባክዎ ትክክለኛ የአቅራቢ ስም ይምረጡ ወይም ያስገቡ!</div>
         <div class="section-gap">${itemsHtml}</div>
         <div id="ep-summary-box" class="preview-box"></div>`,
         `<button type="button" class="btn" onclick="closeModal()">↩️ ተመለስ</button><button type="button" class="btn btn-primary" onclick="savePurchaseEdits()">💾 አስቀምጥ</button>`
       );
       mountEthDatePicker('ep-date-picker', 'ep-date', first.date || todayISO());
+      refreshSuggestionLists();
+      recalcEditPurBatchSummary();
+    }
+    function setEditPurFullPaid(){
+      let grand = 0;
+      editPurBatchIds.forEach((_, i) => {
+        grand += Math.max(0, Number(document.getElementById(`ep-qty-${i}`)?.value || 0)) * Math.max(0, Number(document.getElementById(`ep-buy-${i}`)?.value || 0));
+      });
+      const el = document.getElementById('ep-paid');
+      if(el) el.value = grand.toFixed(2);
       recalcEditPurBatchSummary();
     }
     function recalcEditPurBatchSummary(){
@@ -3880,16 +3968,22 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       });
       const paid = Math.min(grand, Math.max(0, Number(document.getElementById('ep-paid')?.value || 0)));
       const rem = Math.max(0, grand - paid);
+      const suppVal = (document.getElementById('ep-supplier')?.value || '').trim();
+      const needName = rem > 0.01 && isGenericPartyName(suppVal);
+      const warnEl = document.getElementById('ep-name-warn');
+      if(warnEl) warnEl.style.display = needName ? '' : 'none';
+      const lblEl = document.getElementById('ep-supp-lbl');
+      if(lblEl) lblEl.textContent = rem > 0.01 ? 'አቅራቢ * (በዱቤ ግዴታ ነው — ፈልግ ወይም ጻፍ)' : 'አቅራቢ (ከነበሩት ፈልግ ወይም አዲስ ጻፍ)';
       const box = document.getElementById('ep-summary-box');
       if(box) box.innerHTML = `<div class="preview-row"><span>ጠቅላላ ዋጋ</span><b>${fmtETB(grand)}</b></div>
         <div class="preview-row"><span>የተከፈለ</span><b style="color:var(--ok);">${fmtETB(paid)}</b></div>
-        <div class="preview-row"><span>ቀሪ ዱቤ</span><b style="color:${rem>0.01?'var(--danger)':'var(--ok)'};">${fmtETB(rem)}</b></div>`;
+        <div class="preview-row"><span>ቀሪ ዱቤ</span><b style="color:${rem>0.01?'var(--danger)':'var(--ok)'};">${rem>0.01 ? fmtETB(rem) : '0.00 ብር (✅ ተከፍሏል)'}</b></div>`;
     }
     function savePurchaseEdits(){
       const items = editPurBatchIds.map(pid => state.purchases.find(x => x.id === pid)).filter(Boolean);
       if(!items.length) return;
       const newDate = readEthDatePicker('ep-date', items[0].date || todayISO());
-      const newSupp = (document.getElementById('ep-supplier')?.value || items[0].supplier).trim();
+      const newSupp = (document.getElementById('ep-supplier')?.value || '').trim();
       const newPhone = normalizeEthPhone((document.getElementById('ep-phone')?.value || '').trim());
       const parsed = items.map((p, i) => {
         const origin = (document.getElementById(`ep-origin-${i}`)?.value || '').trim();
@@ -3899,13 +3993,22 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       });
       const grandTotal = parsed.reduce((a, x) => a + x.total, 0);
       let remPaid = Math.min(grandTotal, Math.max(0, Number(document.getElementById('ep-paid')?.value || 0)));
+      const totalDue = Math.max(0, grandTotal - remPaid);
+      if(totalDue > 0.01 && isGenericPartyName(newSupp)){
+        toast('ወደ ዱቤ ስለተቀየረ እባክዎ ትክክለኛ የአቅራቢ ስም ያስገቡ!');
+        const sEl = document.getElementById('ep-supplier');
+        if(sEl){ sEl.focus(); sEl.select(); }
+        recalcEditPurBatchSummary();
+        return;
+      }
+      const finalSupp = newSupp || 'አቅራቢ';
       const nowIso = new Date().toISOString();
       parsed.forEach(({ p, origin, qtyQ, buyQ, total }) => {
         const paid = Number(Math.min(total, remPaid).toFixed(2));
         remPaid = Math.max(0, remPaid - paid);
-        const due = Math.max(0, total - paid);
+        const due = Math.max(0, Number((total - paid).toFixed(2)));
         p.date = newDate;
-        p.supplier = newSupp;
+        p.supplier = finalSupp;
         p.phone = newPhone;
         p.origin = origin;
         p.qtyQ = qtyQ;
@@ -3924,7 +4027,7 @@ const STORAGE_KEY = 'grain_trade_hub_v3';
       closeModal();
       renderAll();
       flushSyncQueue(false);
-      toast('ግዢ በተሳካ ሁኔታ ተሻሽሏል ✅');
+      toast(totalDue > 0.01 ? `ግዢ ወደ ዱቤ ተቀይሯል — ቀሪ: ${fmtETB(totalDue)} ✅` : 'ግዢ ተሻሽሏል (✅ ተከፍሏል)');
     }
     function deletePurchase(id){
       if(!isOwnerLoggedIn){ switchView('settings'); return; }
@@ -5180,6 +5283,6 @@ function printSmartReport(){
 })();
 </script>
 
-<script type="module" src="./firebase.js?v=2026.12.31.88-fix-credit-unpaid-merged-actions-receipt"></script>
+<script type="module" src="./firebase.js?v=2026.12.31.89-edit-credit-name-search-status"></script>
 </body>
 </html>
