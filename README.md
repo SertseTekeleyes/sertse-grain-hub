@@ -1,14 +1,15 @@
 # Sertse Grain Trading Hub (ሰርፀ የእህል ንግድ ማዕከል)
 
-Version: `2026.12.31.87-fix-unpaid-multirow-merged-sales`
+Version: `2026.12.31.88-fix-credit-unpaid-merged-actions-receipt`
 Project ID: `sertse-grain-hub`
 
-## Updates in v87
-- **Fixed Paid → Unpaid Credit Editing (`ዱቤ` & `የድሮ ዱቤ`):**
-  - Fixed a bug in `creditAccountPaid()` and `oldCreditPaid()` where removing all payments (`payments: []`) fell back to the old `paid` value instead of `0`.
-  - Updated `saveCreditEdits()` to recalculate `paid`, `isSettled`, and `settledDate` directly from the edited payment list, and added a one-click **`↩️ ያልተከፈለ አድርግ`** button in both Credit Edit and Old Credit Edit modals.
-- **Redesigned Multi-Grain Sales (`POS`) & Purchases (`ግዢ`) Forms:**
-  - Replaced the clunky cart workflow with a clean, universal **inline multi-row invoice form** (`#sale-rows-wrap` and `#pur-rows-wrap`).
-  - Fill Date, Customer/Supplier, Phone, and Payment once at the top; click **`➕ ሌላ እህል ጨምር`** to add rows (`#1`, `#2`, `#3`, `#4`...) with live per-row totals and a combined grand total.
-- **Merged Cells (`rowspan`) in Sales & Purchases History Tables:**
-  - Multi-grain sales and purchases recorded together (for named customers or `ተራ ደንበኛ`) share a `batchId` and display with **merged Date (`ቀን`) and Customer/Supplier (`ደንበኛ`/`አቅራቢ`) cells**, listing only the individual grain rows cleanly underneath.
+## Updates in v88
+- **Fixed Credit Edit / View Consistency (`ዱቤ` & `የድሮ ዱቤ`):**
+  - Fixed `openEditCreditModal()` and `openOldCreditModal()` so an empty `payments: []` array never falls back to a stale legacy `paid` amount.
+  - Updated `buildSmartReportHtml()` to use `creditAccountPaid(a)` consistently across table, edit modal, preview modal, and reports.
+- **Merged Totals, P/L & Action Buttons in Sales & Purchases History:**
+  - Multi-grain sales and purchases recorded together now merge **Date (`ቀን`)**, **Customer/Supplier (`ደንበኛ`/`አቅራቢ`)**, **Grand Total (`ጠቅላላ`)**, **Combined P/L (`ትርፍ/ኪሳራ`)**, and **Action Buttons (`👁️ ✏️ 🗑️`)** into a single clean group (`rowspan`).
+  - Only individual grain names and quantities are listed row-by-row.
+- **Combined Customer Receipt Preview & Batch Edit/Delete:**
+  - Clicking **`👁️`** opens one combined receipt listing every grain, quantity, unit price, line total, and overall Paid/Remaining balance — **strictly excluding Profit/Loss (`ትርፍ/ኪሳራ`)** for customer printouts.
+  - Clicking **`✏️`** or **`🗑️`** edits or deletes the entire multi-grain batch together while keeping inventory and linked credits in sync.
